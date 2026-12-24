@@ -11,7 +11,7 @@ Les notices de la visite sont des textes de médiation rédigés pour cette maqu
 
 ## Images
 
-Les liens ci-dessous ouvrent les fiches originales de Wikimedia Commons ou le service IGN. Les dix notices du musée s’appuient sur onze vues. Les photographies historiques ont été choisies pour leur sujet et leur provenance. Les autres vues sont datées ou présentées comme des photographies contemporaines.
+Les liens ci-dessous ouvrent les fiches originales de Wikimedia Commons ou le service IGN. Les onze notices du musée s’appuient sur douze vues. Les photographies historiques ont été choisies pour leur sujet et leur provenance. Les autres vues sont datées ou présentées comme des photographies contemporaines.
 
 | Ressource locale | Sujet et source | Attribution | Réutilisation |
 | --- | --- | --- | --- |
@@ -29,13 +29,13 @@ Les liens ci-dessous ouvrent les fiches originales de Wikimedia Commons ou le se
 
 | `bareit.jpg` | [144 rue du Musée, 4 juillet 2026](https://commons.wikimedia.org/wiki/File:Brassempouy_batiment-144_Rue_du_Musee_20260704_205259.jpg) | BotaFlo | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
-Les fichiers sont les originaux ou les versions redimensionnées fournies par Wikimedia, avec des miniatures servies par la même source. Les photos aériennes sont deux extraits IGN de même emprise. Le site ajuste le cadrage d’affichage des aperçus. Les licences de chaque image et de ses miniatures sont inchangées.
+Les fichiers sont les originaux ou les versions redimensionnées fournies par Wikimedia, avec des miniatures servies par la même source. Les photos aériennes de la quatrième notice sont deux extraits IGN de même emprise (680 × 1 626 pixels). L’analyse de la photographie récente aide aussi à positionner la végétation de la maquette hors du bourg. Le site ajuste le cadrage d’affichage des aperçus. Les licences de chaque image et de ses miniatures sont inchangées.
 
 La description textuelle de la carte postale sur Commons mentionne par erreur une autre commune. Le titre du fichier, la légende imprimée « BRASSEMPOUY (Landes) – Le Bourg » et la tour visible dans l’axe de la rue permettent l’identification. Les dates incertaines sont maintenues comme des fourchettes ou des approximations.
 
 ## Comparateur Évolution
 
-Les 22 vues sont des extraits bruts du [service WMS de la Géoplateforme](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) consulté le 24 décembre 2026. Elles sont fournies sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le comparateur superpose les fichiers côté navigateur. Les couvertures SPOT sont des mosaïques satellites annuelles. Les vues de l’IGN, dont les deux plus anciennes en noir et blanc, sont des photographies prises par avion.
+Les 22 vues datées sont chacune constituées de trois extraits bruts du [service WMS de la Géoplateforme](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) consulté le 24 décembre 2026. Elles sont fournies sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le comparateur superpose les fichiers côté navigateur. Les couvertures SPOT sont des mosaïques satellites annuelles. Les vues de l’IGN, dont les deux plus anciennes en noir et blanc, sont des photographies prises par avion.
 
 | Fichiers dans `dist/data/epoques/` | Couches WMS | Source |
 | --- | --- | --- |
@@ -44,7 +44,15 @@ Les 22 vues sont des extraits bruts du [service WMS de la Géoplateforme](https:
 | `2018-bourg.jpg`, `2021-bourg.jpg`, `2024-bourg.jpg` | Mêmes couches annuelles, emprise réduite pour le zoom | IGN |
 | `s2014.jpg` à `s2025.jpg` | `ORTHOIMAGERY.ORTHO-SAT.SPOT.` suivi de l’année | SPOT 6-7 © Airbus, [DINAMIS, diffusion ouverte](https://dinamis.data-terra.org/diffusion-open-data-couvertures-france/), orthorectification IGN |
 
-L’emprise WMS 1.3.0 en EPSG:4326 est `43.6308,-0.7004,43.6374,-0.689` dans l’ordre sud, ouest, nord, est. Les images font 1 600 × 1 275 pixels pour l’aérien et 720 × 574 pixels pour SPOT. Les extraits détaillés correspondent aux 30 % centraux en longitude et aux 67 % sud de la latitude. Le [service WFS IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) fournit les graphes de mosaïquage. Le champ `date_vol` des polygones couvrant la zone dans les Landes indique les 29 juin 1957, 8 juin 1974 et 21 août 2024. Les autres dates désignent le millésime de la couche. La couche 1980–1995, vide sur cette emprise, est exclue. Les paramètres et les contrôles figurent dans [epoques.py](scripts/epoques.py).
+L’emprise totale WMS 1.3.0 en EPSG:4326 est `43.6242,-0.7004,43.6440,-0.689` dans l’ordre sud, ouest, nord, est. Chaque bande mesure 1 600 × 1 275 pixels pour l’aérien et 720 × 574 pixels pour SPOT. Le tableau des crédits s’applique aux trois bandes.
+
+| Secteur | Limites de latitude | Exemple |
+| --- | --- | --- |
+| Nord | 43,6374° à 43,6440° | `1957-nord.png`, `s2025-nord.jpg` |
+| Bourg | 43,6308° à 43,6374° | `1957.png`, `s2025.jpg` |
+| Sud | 43,6242° à 43,6308° | `1957-sud.png`, `s2025-sud.jpg` |
+
+Les trois extraits détaillés de 2018, 2021 et 2024 correspondent aux 30 % centraux en longitude et aux 67 % sud de la bande du bourg. Le [service WFS IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) fournit les graphes de mosaïquage. Le champ `date_vol` des polygones couvrant la zone dans les Landes indique les 29 juin 1957, 8 juin 1974 et 21 août 2024. Les autres dates désignent le millésime de la couche. La couche 1980–1995, vide sur cette emprise, est exclue. Les paramètres et les contrôles figurent dans [epoques.py](scripts/epoques.py).
 
 ## Manoir, jeu et emblème
 

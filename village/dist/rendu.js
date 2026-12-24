@@ -18,8 +18,9 @@ const common=`
 precision highp float;
 attribute vec3 aPos;
 attribute vec4 aData;
+uniform vec3 shadowFrame;
 vec3 shadow(vec3 p) {
-  return vec3((p.x+.568*p.y)/550.,(p.z-.716*p.y-113.)/550.,.45-p.y/256.);
+  return vec3((p.x+.568*p.y)/shadowFrame.x,(p.z-.716*p.y-shadowFrame.z)/shadowFrame.y,.45-p.y/256.);
 }
 `
 const vertex=common+`
@@ -43,10 +44,14 @@ varying float depth;
 uniform float timeOfDay;
 uniform float radius,playing;
 uniform vec2 screen,feet;
-uniform sampler2D wideMap, nearMap, shadowMap, streetMap;
-float occlusion(vec2 p,float height){
-  vec2 tex=texture2D(shadowMap,p).rg;
+uniform sampler2D wideMap, nearMap, shadowMap, streetMap, outerShadow;
+float occlusion(sampler2D source,vec2 p,float height){
+  vec2 tex=texture2D(source,p).rg;
   return step(dot(tex,vec2(1.,1./255.))+.0019,height);
+}
+float shadeAt(sampler2D source,vec2 p,float h,vec2 stepSize){
+  vec2 a=vec2(stepSize.x,0.),b=vec2(0.,stepSize.y);
+  return .25*(occlusion(source,p-a,h)+occlusion(source,p+a,h)+occlusion(source,p-b,h)+occlusion(source,p+b,h));
 }
 void main() {
   vec3 col=shade.rgb;
@@ -54,14 +59,15 @@ void main() {
   vec2 loc=world.xz;
   // Dévoiler le personnage lorsque le bâti masque la caméra.
   if(playing>.5 && k>.5 && depth<radius-1.6 && distance(gl_FragCoord.xy/screen,vec2(.5,.53))<.2)discard;
-  float edge=max(abs(loc.x),abs(loc.y));
+  float edge=min(500.-abs(loc.x),1150.-abs(loc.y-30.));
   if(k<.5) {
     vec3 wide=texture2D(wideMap,.5+loc/7200.).rgb;
-    vec3 close=texture2D(nearMap,.5+loc/800.).rgb;
-    vec3 surface=mix(close,wide,smoothstep(372.,400.,edge));
+    vec3 close=texture2D(nearMap,.5+(loc-vec2(0.,30.))/vec2(1000.,2300.)).rgb;
+    vec3 surface=mix(wide,close,smoothstep(.0,28.,edge));
     if(playing>.5){
       vec2 uv=(loc-vec2(-100.,-40.))/vec2(200.,400.);
-      if(min(uv.x,uv.y)>0.&&max(uv.x,uv.y)<1.)surface=texture2D(streetMap,uv).rgb;
+      float inset=min(100.-abs(loc.x),200.-abs(loc.y-160.));
+      if(inset>0.)surface=mix(surface,texture2D(streetMap,uv).rgb,smoothstep(0.,8.,inset));
       float contact=1.-smoothstep(.2,.68,length((loc-feet-vec2(.17,-.22))*vec2(1.05,.81)));
       surface*=1.-contact*.37;
     }
@@ -79,11 +85,14 @@ void main() {
   }
   vec2 suv=(loc+world.y*vec2(.568,-.716)-vec2(0.,113.))/550.+.5;
   float falloff=smoothstep(.0,.08,min(min(suv.x,1.-suv.x),min(suv.y,1.-suv.y)));
-  if(falloff>.001) {
-    float h=.45-world.y/256.;
-    vec2 delta=vec2(.00032,0.);
-    float occ=occlusion(suv-delta.xy,h)+occlusion(suv+delta.xy,h)+occlusion(suv-delta.yx,h)+occlusion(suv+delta.yx,h);
-    col*=1.-vec3(.39,.335,.245)*.25*occ*falloff;
+  if(edge>0.){
+    float h=.45-world.y/256.,occ=0.;
+    if(falloff>0.)occ=falloff*shadeAt(shadowMap,suv,h,vec2(.00032));
+    if(falloff<1.){
+      vec2 uv=(loc+world.y*vec2(.568,-.716)-vec2(0.,30.))/vec2(1140.,2500.)+.5;
+      occ+=(1.-falloff)*shadeAt(outerShadow,uv,h,vec2(.00065,.00032));
+    }
+    col*=1.-vec3(.39,.335,.245)*occ*smoothstep(0.,48.,edge);
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   col+=grain*.021;
@@ -106,8 +115,8 @@ void main() {
 export function renderer(canvas,data,alt) {
   const gl=canvas.getContext('webgl',{alpha:false, antialias:true,preserveDrawingBuffer:false})
   if(!gl) return null
-  const {layers,trees}=groundTextures(data)
-  const {vertices,groundEnd,shadowEnd,forestStart,groups}=makeVillage(data,alt,trees)
+  const {layers,trees}=groundTextures(data,gl.getParameter(gl.MAX_TEXTURE_SIZE))
+  const {vertices,groundEnd,shadowEnd,outerShadowEnd,forestStart,groups}=makeVillage(data,alt,trees)
   function program(vs,fs){
     const p=gl.createProgram()
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
@@ -153,30 +162,35 @@ export function renderer(canvas,data,alt) {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
     canvas.width=1
   })
-  // L'ombre est calculée une fois sur la colline du bourg.
-  const size=2048
-  const color=texture(2)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
-  const fb=gl.createFramebuffer(),rb=gl.createRenderbuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0)
-  gl.bindRenderbuffer(gl.RENDERBUFFER,rb)
-  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size)
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb)
-  gl.viewport(0,0,size,size)
-  gl.clearColor(1,1,1,1)
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  // Conserver la définition des ombres du centre, étendre la couverture avec une seconde passe.
   gl.useProgram(sun)
-  gl.drawArrays(gl.TRIANGLES,groundEnd,shadowEnd-groundEnd)
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-  gl.deleteFramebuffer(fb)
-  gl.deleteRenderbuffer(rb)
+  gl.clearColor(1,1,1,1)
+  function shadowPass(unit,w,h,frame,end){
+    const color=texture(unit)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+    const fb=gl.createFramebuffer(),rb=gl.createRenderbuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0)
+    gl.bindRenderbuffer(gl.RENDERBUFFER,rb)
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb)
+    gl.viewport(0,0,w,h)
+    gl.uniform3fv(gl.getUniformLocation(sun,'shadowFrame'),frame)
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+    gl.drawArrays(gl.TRIANGLES,groundEnd,end-groundEnd)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.deleteFramebuffer(fb)
+    gl.deleteRenderbuffer(rb)
+  }
+  shadowPass(2,2048,2048,[550,550,113],shadowEnd)
+  shadowPass(4,1024,2048,[1140,2500,30],outerShadowEnd)
   gl.useProgram(main)
   const loc=n=>gl.getUniformLocation(main,n)
   const uniforms=Object.fromEntries(['right','up','back','center','scale','timeOfDay','radius','playing','screen','feet'].map(n=>[n,loc(n)]))
   for(const [i,n] of ['wideMap','nearMap','shadowMap'].entries())gl.uniform1i(loc(n),i)
+  gl.uniform1i(loc('outerShadow'),4)
   gl.uniform1i(loc('streetMap'),1)
   let street=false
   return function render(view,light,w,h,dpr,actor){

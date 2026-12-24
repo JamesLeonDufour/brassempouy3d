@@ -15,7 +15,7 @@
 </head>
 <body>
   <main id="map" aria-label="Maquette interactive de Brassempouy">
-    <canvas id="village" aria-label="Vue en trois dimensions du bourg" tabindex="0"></canvas>
+    <canvas id="village" aria-label="Vue en trois dimensions de Brassempouy" tabindex="0"></canvas>
     <canvas id="plan" aria-label="Carte interactive" hidden tabindex="0"></canvas>
     <div id="loading" role="status"><img src="embleme.svg" alt="" width="68" height="68"><span>Brassempouy</span><small>Préparation du village…</small></div>
     <div id="pins"></div>
@@ -36,6 +36,11 @@
       <button class="round" id="expand" title="Plein écran" aria-label="Plein écran"><i data-icon="expand"></i></button>
     </div>
   </header>
+  <div id="districts" role="group" aria-label="Secteur du village">
+    <button data-sector="nord" title="Aller au nord"><svg viewBox="0 0 16 9" aria-hidden="true"><path d="M2 7 8 2l6 5"/></svg>Nord</button>
+    <button data-sector="bourg" title="Recentrer le bourg">Bourg</button>
+    <button data-sector="sud" title="Aller au sud">Sud<svg viewBox="0 0 16 9" aria-hidden="true"><path d="m2 2 6 5 6-5"/></svg></button>
+  </div>
   <div id="controls" aria-label="Commandes de la carte">
     <button class="round" id="compass" title="Orienter au nord" aria-label="Orienter au nord">
       <svg viewBox="0 0 50 50"><g id="needle"><text x="25" y="12" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor">N</text>

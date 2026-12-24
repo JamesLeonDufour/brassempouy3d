@@ -38,11 +38,15 @@ export function nearest(pos,path){
   return {point,index,gap:best}
 }
 export function barriers(data){
-  const rings=data.buildings.map(b=>b[3]).filter(p=>Math.abs(p[0])<1700&&p[1]>-800&&p[1]<3800)
+  const rings=data.buildings.map(b=>{
+    const p=b[3],xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2)
+    return {p,x0:Math.min(...xs)/10,x1:Math.max(...xs)/10,z0:Math.min(...zs)/10,z1:Math.max(...zs)/10}
+  }).filter(b=>b.x1>=-460&&b.x0<=460&&b.z1>=-1065&&b.z0<=1130)
   return ([x,z])=>{
     if(x< -1000)return Math.abs(x+1932)>13||z>579||z<554
-    if(x< -112||x>138||z< -40||z>335)return true
-    for(const p of rings){
+    if(Math.abs(x)>460||z< -1065||z>1130)return true
+    for(const {p,x0,x1,z0,z1} of rings){
+      if(x<x0||x>x1||z<z0||z>z1)continue
       let inside=false
       for(let j=0,k=p.length-2;j<p.length;k=j,j+=2){
         const X=p[j]/10,Z=p[j+1]/10,u=p[k]/10,v=p[k+1]/10

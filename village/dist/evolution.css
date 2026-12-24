@@ -2,7 +2,8 @@
 #evolution{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:#223d33;color:var(--ink)}
 .time-mode #map,.time-mode #controls,.time-mode footer,.time-mode #credits{display:none}
 #landscape,.slice,#landscape:after{position:absolute;inset:0;overflow:hidden}
-#landscape{z-index:0;touch-action:none;cursor:grab}
+#landscape{z-index:0;touch-action:none;cursor:grab;background:radial-gradient(#e9ffe217 .8px,transparent 1px) 50% 50% / 18px 18px,radial-gradient(ellipse at center,#365748,#142e29)}
+#landscape:before{content:'';position:absolute;left:var(--dx);top:calc(var(--dy) - var(--sh));width:var(--sw);height:calc(3 * var(--sh));box-shadow:0 6px 32px #07191070,0 0 0 1px #fbfbe050}
 #landscape:active{cursor:grabbing}
 #landscape:after{content:'';pointer-events:none;background:linear-gradient(#0b1c19a6,transparent 23%,transparent 66%,#1027229c)}
 .slice{transition:opacity .15s}
@@ -138,4 +139,25 @@
  #timeSource{bottom:4px}
  nav button svg{display:none}
  #brand span{display:none}
+}
+/* Les trois bandes du comparateur restent jointives à tout niveau de zoom. */
+.slice img.strip-nord{top:calc(var(--dy) - var(--sh));height:calc(var(--sh) + .5px)}
+.slice img.strip-sud{top:calc(var(--dy) + var(--sh) - .5px);height:calc(var(--sh) + .5px)}
+.art.compare{aspect-ratio:680/1626;max-height:min(56dvh,520px)}
+.art.compare b{padding:4px 7px;font-size:.75rem}
+#districts{position:absolute;top:48%;left:var(--pad);transform:translateY(-50%);z-index:3;display:grid;gap:3px;padding:5px;border-radius:32px;background:var(--paper);box-shadow:var(--shadow)}
+#districts button{width:58px;height:53px;flex-direction:column;gap:3px;border-radius:25px;font-size:.85rem}
+#districts button:hover{background:#e8ebdd}
+#districts button[aria-pressed=true]{background:var(--pine);color:white}
+#districts svg{width:14px;height:9px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.reading #districts,.playing #districts,.cadastre #districts{display:none}
+@media(max-width:740px){
+ #districts{left:10px;padding:4px;gap:2px}
+ #districts button{width:48px;height:43px;font-size:.745rem}
+ .art.compare{height:36dvh;max-height:360px;min-height:222px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #districts{top:49%;left:10px;display:flex;padding:3px;gap:2px}
+ #districts button{width:47px;height:34px;font-size:.735rem}
+ #districts svg{display:none}
 }

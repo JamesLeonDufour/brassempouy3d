@@ -9,7 +9,11 @@ from io import BytesIO
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist' / 'data' / 'epoques'
 URL = 'https://data.geopf.fr/'
-BOX = '43.6308,-0.7004,43.6374,-0.689'
+BOX = '43.6242,-0.7004,43.6440,-0.689'
+# Les trois bandes ont la même latitude angulaire. Le fichier central est conservé.
+BANDS = {'': '43.6308,-0.7004,43.6374,-0.689',
+         '-nord': '43.6374,-0.7004,43.6440,-0.689',
+         '-sud': '43.6242,-0.7004,43.6308,-0.689'}
 LAYERS = {'1957': 'ORTHOPHOTOS.1950-1965', '1974': 'ORTHOPHOTOS.1965-1980'}
 LAYERS.update({str(y): 'ORTHOPHOTOS'+str(y) for y in [2002,2007,2009,2012,2015,2018,2021,2024]})
 LAYERS.update({'s'+str(y): 'ORTHO-SAT.SPOT.'+str(y) for y in range(2014,2026)})
@@ -66,21 +70,22 @@ def details():
 def collect():
     OUT.mkdir(exist_ok=True,parents=True)
     for k,layer in LAYERS.items():
-        historic = k in ('1957','1974')
-        dest = OUT / (k+('.png' if historic else '.jpg'))
-        w,h = (720,574) if k.startswith('s') else (1600,1275)
-        if dest.exists():
-            raw = dest.read_bytes()
-        else:
-            raw = fetch('wms-r/wms', SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap',
-                        LAYERS='ORTHOIMAGERY.'+layer, STYLES='', CRS='EPSG:4326',
-                        BBOX=BOX, WIDTH=w, HEIGHT=h, FORMAT='image/png' if historic else 'image/jpeg')
-        with Image.open(BytesIO(raw)) as im:
-            if im.size!=(w,h) or ImageStat.Stat(im).stddev[0]<5:
-                raise ValueError('Couverture absente ou uniforme pour '+k)
-        if not dest.exists():
-            dest.write_bytes(raw)
-        print(dest.name, len(raw), flush=True)
+        for suffix, bounds in BANDS.items():
+            historic = k in ('1957','1974')
+            dest = OUT / (k+suffix+('.png' if historic else '.jpg'))
+            w,h = (720,574) if k.startswith('s') else (1600,1275)
+            if dest.exists():
+                raw = dest.read_bytes()
+            else:
+                raw = fetch('wms-r/wms', SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap',
+                            LAYERS='ORTHOIMAGERY.'+layer, STYLES='', CRS='EPSG:4326',
+                            BBOX=bounds, WIDTH=w, HEIGHT=h, FORMAT='image/png' if historic else 'image/jpeg')
+            with Image.open(BytesIO(raw)) as im:
+                if im.size!=(w,h) or ImageStat.Stat(im).stddev[0]<5:
+                    raise ValueError('Couverture absente ou uniforme pour '+k)
+            if not dest.exists():
+                dest.write_bytes(raw)
+            print(dest.name, len(raw), flush=True)
 
 
 if __name__ == '__main__':

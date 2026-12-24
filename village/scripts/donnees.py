@@ -10,7 +10,8 @@ from shapely.geometry import shape
 from shapely.ops import orient
 from shapely.geometry import LineString
 from toitures import toiture
-from scipy.ndimage import gaussian_filter
+from PIL import Image
+from scipy.ndimage import gaussian_filter, uniform_filter
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE, OUT = ROOT / '.cache', ROOT / 'dist' / 'data'
@@ -20,6 +21,7 @@ CAD = 'https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-09-01/geojson/com
 LAYERS = 'batiments communes feuilles lieux_dits parcelles prefixes_sections sections subdivisions_fiscales'.split()
 LON, LAT, DX, DZ = -0.6947, 43.6344, 80700, 111111
 BOX = '-0.749,43.602,-0.647,43.669'
+AXIS = box(-480,-1080,480,1140)
 WMS = 'https://data.geopf.fr/wms-r/wms'
 UA = {'User-Agent': 'Brassempouy3D/1.0 (historical village; https://brassempouy-en-3d.chatgpt.site)'}
 
@@ -62,6 +64,19 @@ def dem(key, step, size):
     return np.rint(gaussian_filter(grid, 0.63) * 5).astype(int).flatten().tolist()
 
 
+def axis_dem():
+    # Nœuds tous les 6 mètres du nord au sud, avec une marge de demi-pixel.
+    bbox = f'{LAT-1143/DZ},{LON-483/DX},{LAT+1083/DZ},{LON+483/DX}'
+    data = get('axe-6m.bil', WMS, SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap',
+               LAYERS='RGEALTI-MNT_PYR-ZIP_FXX_LAMB93_WMS', STYLES='', CRS='EPSG:4326',
+               BBOX=bbox, WIDTH=161, HEIGHT=371, FORMAT='image/x-bil;bits=32')
+    grid = np.frombuffer(data,'<f4').reshape(371,161)
+    assert grid.min()>0 and grid.max()<300
+    nodes = np.rint(gaussian_filter(grid, 0.63)*5).astype(int)
+    # Conserver la première cote de chaque ligne puis les différences successives.
+    return np.diff(nodes,axis=1,prepend=0).flatten().tolist()
+
+
 def projected(feature):
     return transform(shape(feature['geometry']), lambda xy: (xy - [LON, LAT])*[DX, -DZ]).buffer(0)
 
@@ -102,7 +117,7 @@ def cadastre():
             if layer == 'parcelles':
                 for p in parts(geo):
                     if p.area > 90:
-                        tol = 0.6 if p.distance(Point(0, 0)) < 300 else 4
+                        tol = 0.6 if p.intersects(AXIS) else 4
                         fields.append(flat(p.simplify(tol).exterior.coords[:-1], 1))
         print(layer, len(records))
     save('cadastre', cad)
@@ -149,7 +164,7 @@ def woods():
     for f in wfs('zone_de_vegetation'):
         geo = projected(f).intersection(box(-3600,-3600,3600,3600))
         for p in parts(geo):
-            tol = 1.8 if p.distance(Point(0,0)) < 500 or p.distance(Point(-1932,550)) < 200 else 7
+            tol = 1.8 if p.intersects(AXIS) or p.distance(Point(-1932,550)) < 200 else 7
             if p.area > 80:
                 result.append([flat(r.coords[:-1],1) for r in
                                [p.simplify(tol).exterior, *p.simplify(tol).interiors]])
@@ -174,24 +189,42 @@ def roads():
         if kind:
             points = [coords[pt.get('ref')] for pt in way.findall('nd')]
             line = LineString(points)
-            tol = .22 if line.distance(Point(0,0)) < 350 else 3.2
+            tol = .22 if line.intersects(AXIS) else 3.2
             result.append([kind, flat(line.simplify(tol).coords)])
     save('osm', result)
 
 
 def aerial():
     # Deux prises de vue fournies par le même service, avec une emprise identique.
-    bbox = '43.6314,-0.69883,43.6374,-0.69057'
+    bbox = '43.6242,-0.7004,43.6440,-0.689'
     for name, suffix, fmt in [('ancien.png', '.1950-1965','png'), ('actuel.jpg','','jpeg')]:
-        data = raster(name, 'ORTHOIMAGERY.ORTHOPHOTOS'+suffix, 960, bbox, 'image/'+fmt)
+        data = get('axe-'+name, WMS, SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap',
+                   LAYERS='ORTHOIMAGERY.ORTHOPHOTOS'+suffix, STYLES='', CRS='EPSG:4326',
+                   BBOX=bbox, WIDTH=680, HEIGHT=1626, FORMAT='image/'+fmt)
         assert data[:2] in (b'\x89P', b'\xff\xd8')
         (OUT/name).write_bytes(data)
+
+
+def hedges():
+    # Repérer des zones de végétation probable dans les prés, hors du centre stylisé.
+    # Le contraste local écarte les grandes surfaces uniformes des cultures sombres.
+    with Image.open(OUT/'actuel.jpg') as photo:
+        assert photo.size == (680,1626)
+        r,g,b = np.asarray(photo.convert('RGB'), dtype=float).transpose(2,0,1)
+    avg = uniform_filter(g,7)
+    variance = uniform_filter(g*g,7)-avg*avg
+    green = (avg<92) & (variance>100) & (g<105) & (g>=r) & (g>b+3)
+    v,u = np.nonzero(green[3::5,3::5])
+    z = (5*v+3.5)*2200/1626-1066.67
+    # Une maille tous les cinq pixels, 136 colonnes. Codage par écarts successifs.
+    cells = (v*136+u)[np.abs(z)>360]
+    return np.diff(cells,prepend=0).tolist()
 
 
 if __name__ == '__main__':
     records, fields = cadastre()
     roads()
-    save('village', dict(buildings=houses(records), fields=fields, woods=woods(),
-                         near=dem('centre.bil', 4, 181), far=dem('commune.bil', 30, 241)))
     aerial()
+    save('village', dict(buildings=houses(records), fields=fields, woods=woods(), hedges=hedges(),
+                         near=dem('centre.bil', 4, 181), axis=axis_dem(), far=dem('commune.bil', 30, 241)))
 

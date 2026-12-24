@@ -9,19 +9,21 @@ const flights={1957:'29 juin 1957',1974:'8 juin 1974',2024:'21 août 2024'}
 const year=k=>k.replace(/^s/,'')
 const family=k=>orbit.includes(k)?orbit:aerial
 const label=k=>family(k)===orbit?'Satellite SPOT':'Photo aérienne'
-export const picture=k=>'./data/epoques/'+k+(k==='1957'||k==='1974'?'.png':'.jpg')
+export const bands=['nord','bourg','sud']
+export const picture=(k,band='bourg')=>'./data/epoques/'+k+(band==='bourg'?'':'-'+band)+(k==='1957'||k==='1974'?'.png':'.jpg')
 export function selection(a,b){
   const left=all.includes(a)?a:aerial[0]
   return [left,b==='seul'?null:all.includes(b)?b:family(left).at(-1)]
 }
 
-export function timeline(root,a,b,update,exit,manor=false){
+export function timeline(root,a,b,update,exit,focus=''){
   const $=id=>root.querySelector('#'+id)
   const life=new AbortController()
   const listen=(el,type,fn,opts={})=>el.addEventListener(type,fn,{...opts,signal:life.signal})
   let [left,right]=selection(a,b)
   let previousRight=right||family(left).at(-1)
-  let zoom=1,cx=.5,cy=.46,w,h,iw,ih,split=50,playing=false,timer,serial=0
+  let zoom=1,cx=.5,cy=.5,w,h,iw,ih,minimum=1,visible=[],split=50,playing=false,timer,serial=0
+  let ready=false
   const options=[aerial,orbit].map(list=>'<optgroup label="'+label(list[0])+'">'+
     list.map(k=>'<option value="'+k+'">'+(flights[k]||year(k))+'</option>').join('')+'</optgroup>').join('')
   const date=(side,name)=>`<label class="period" id="period-${side}"><span></span><strong></strong>
@@ -61,8 +63,10 @@ export function timeline(root,a,b,update,exit,manor=false){
   function detail(side){
     const pane=$('slice-'+side)
     const key=pane.dataset.shown
-    const active=zoom>1.8&&key===pane.dataset.expected&&['2018','2021','2024'].includes(key)
-    if(!active||pane.querySelector('.bourg'))return
+    const active=visible.includes('bourg')&&zoom>1.8&&key===pane.dataset.expected&&['2018','2021','2024'].includes(key)
+    const existing=pane.querySelector('.bourg')
+    if(!active){existing?.remove();return}
+    if(existing)return
     const hi=new Image()
     hi.alt=''
     hi.className='bourg'
@@ -76,34 +80,50 @@ export function timeline(root,a,b,update,exit,manor=false){
     h=Math.max(area.height,1)
     // Même transformation pour les deux clichés, y compris si leurs résolutions diffèrent.
     const ratio=1600/1275
-    iw=Math.max(w,h*ratio)*zoom
+    const base=Math.max(w,h*ratio)
+    // Laisser sortir les extrémités de derrière les menus. Au dézoom maximal
+    // les trois bandes tiennent entre la navigation et la frise.
+    const insetTop=Math.min(h*.29,(w<=740?$('period-a'):document.querySelector('nav')).getBoundingClientRect().bottom+12)
+    const insetBottom=Math.min(h*.3,h-$('timePanel').getBoundingClientRect().top+12)
+    minimum=Math.min(w,(h-insetTop-insetBottom)*ratio/3)/base
+    zoom=clamp(zoom,minimum,9)
+    iw=base*zoom
     ih=iw/ratio
-    cx=clamp(cx,w/(2*iw),1-w/(2*iw))
-    cy=clamp(cy,h/(2*ih),1-h/(2*ih))
+    cx=iw<=w?.5:clamp(cx,w/(2*iw),1-w/(2*iw))
+    // La bande centrale occupe [0,1], le nord [-1,0] et le sud [1,2].
+    const half=h/(2*ih)
+    const minY=-1+half-insetTop/ih,maxY=2-half+insetBottom/ih
+    cy=minY>=maxY?(minY+maxY)/2:clamp(cy,minY,maxY)
+    const next=bands.filter((_,i)=>cy-half<i-1e-8&&cy+half>i-1+1e-8)
+    const changed=next.join()!==visible.join()
+    visible=next
     map.style.setProperty('--sw',iw+'px')
     map.style.setProperty('--sh',ih+'px')
     map.style.setProperty('--dx',(w/2-cx*iw)+'px')
     map.style.setProperty('--dy',(h/2-cy*ih)+'px')
+    separate(split)
     detail('a')
     detail('b')
     $('timeIn').disabled=zoom>=9
-    $('timeOut').disabled=zoom<=1
+    $('timeOut').disabled=zoom<=minimum+.00001
+    if(changed&&ready)refresh()
   }
   function setFocus(value){
-    manor=value
-    update('evolution/'+left+'/'+(right||'seul')+(manor?'/aa98':''))
+    focus=value
+    update('evolution/'+left+'/'+(right||'seul')+(focus?'/'+focus:''),focus)
   }
   function magnify(ratio,x=w/2,y=h/2){
-    if(manor)setFocus(false)
-    const next=clamp(zoom*ratio,1,9)
+    if(focus==='aa98')setFocus('')
+    const next=clamp(zoom*ratio,minimum,9)
     cx+=(x-w/2)/iw*(1-zoom/next)
     cy+=(y-h/2)/ih*(1-zoom/next)
     zoom=next
     position()
+    identifyBand()
   }
   function separate(percent){
     split=clamp(percent,0,100)
-    map.style.setProperty('--divide',split+'%')
+    map.style.setProperty('--divide',(w/2+(split/100-.5)*Math.min(iw,w))+'px')
     divider.setAttribute('aria-valuenow',Math.round(split))
     divider.setAttribute('aria-valuetext',Math.round(split)+' % de la première image')
   }
@@ -120,7 +140,7 @@ export function timeline(root,a,b,update,exit,manor=false){
   })
   listen(map,'pointermove',e=>{
     if(dragging===e.pointerId){
-      separate(100*(e.clientX-map.getBoundingClientRect().left)/w)
+      separate(50+100*(e.clientX-map.getBoundingClientRect().left-w/2)/Math.min(iw,w))
       return
     }
     const p=points.get(e.pointerId)
@@ -132,10 +152,10 @@ export function timeline(root,a,b,update,exit,manor=false){
       const r=map.getBoundingClientRect()
       if(before>2)magnify(Math.hypot(x-o[0],y-o[1])/before,(x+o[0])/2-r.left,(y+o[1])/2-r.top)
     }else{
-      if(manor)setFocus(false)
       cx-=(x-p[0])/iw
       cy-=(y-p[1])/ih
       position()
+      identifyBand()
     }
     points.set(e.pointerId,[x,y])
   })
@@ -156,15 +176,21 @@ export function timeline(root,a,b,update,exit,manor=false){
     const v={ArrowRight:split+2,ArrowLeft:split-2,Home:0,End:100,PageUp:split+10,PageDown:split-10}[e.key]
     if(v!==undefined){e.preventDefault();separate(v)}
   }
-  $('timeHome').onclick=()=>{setFocus(false);cx=.5;cy=.46;zoom=1;position();separate(50)}
-  $('timeManor').onclick=()=>{
-    setFocus(true)
-    zoom=5.6
-    cx=.5+36/920
-    cy=(333.33+295)/733.33
+  function identifyBand(){
+    const region=cy<0?'nord':cy>1?'sud':''
+    if(region!==focus)setFocus(region)
+  }
+  function visit(key){
+    const target=['nord','sud','aa98'].includes(key)?key:''
+    setFocus(target)
+    zoom=target==='aa98'?5.6:1
+    cx=target==='aa98'?.5+36/920:.5
+    cy=target==='aa98'?(333.33+295)/733.33:target==='nord'?-.5:target==='sud'?1.5:.5
     position()
     separate(50)
   }
+  $('timeHome').onclick=()=>visit('')
+  $('timeManor').onclick=()=>visit('aa98')
   $('timeIn').onclick=()=>magnify(1.4)
   $('timeOut').onclick=()=>magnify(1/1.4)
   listen(window,'resize',position)
@@ -174,6 +200,12 @@ export function timeline(root,a,b,update,exit,manor=false){
     if(e.key==='+'||e.key==='=')magnify(1.35)
     if(e.key==='-')magnify(1/1.35)
     if(e.target===slider||e.target===divider)return
+    if(['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault()
+      cy+=(e.key==='ArrowUp'?-1:1)*.25*h/ih
+      position()
+      identifyBand()
+    }
     if(['ArrowRight','ArrowLeft'].includes(e.key)){
       e.preventDefault()
       changeBy(e.key==='ArrowRight'?1:-1)
@@ -182,15 +214,17 @@ export function timeline(root,a,b,update,exit,manor=false){
 
   // Une image lente ne doit jamais recouvrir un millésime plus récemment choisi.
   const loaded=new Map()
-  function load(k){
-    if(!loaded.has(k)){
+  function load(k,band){
+    const src=picture(k,band)
+    if(!loaded.has(src)){
       const img=new Image()
-      img.alt=label(k)+' de Brassempouy · '+(flights[k]||year(k))
-      img.src=picture(k)
-      loaded.set(k,img.decode().then(()=>img).catch(err=>{loaded.delete(k);throw err}))
-      if(loaded.size>5)loaded.delete(loaded.keys().next().value)
+      img.alt=label(k)+' de Brassempouy · '+(flights[k]||year(k))+' · '+band
+      img.className='strip-'+band
+      img.src=src
+      loaded.set(src,img.decode().then(()=>img).catch(err=>{loaded.delete(src);throw err}))
+      if(loaded.size>8)loaded.delete(loaded.keys().next().value)
     }
-    return loaded.get(k)
+    return loaded.get(src)
   }
   async function show(side,k){
     const pane=$('slice-'+side),badge=$('period-'+side)
@@ -201,12 +235,14 @@ export function timeline(root,a,b,update,exit,manor=false){
     badge.querySelector('strong').textContent=year(k)
     badge.querySelector('span').textContent=label(k)
     badge.title=label(k)+' · '+(flights[k]||year(k))
-    if(pane.dataset.shown===k){pane.classList.remove('pending');return true}
-    pane.classList.add('pending')
+    const tiles=visible.join(),id=serial
+    if(pane.dataset.shown===k&&pane.dataset.tiles===tiles){pane.classList.remove('pending');return true}
+    pane.classList.toggle('pending',pane.dataset.shown!==k)
     try{
-      const img=await load(k)
-      if(life.signal.aborted||pane.dataset.expected!==k)return false
-      pane.replaceChildren(img.cloneNode())
+      const images=await Promise.all(visible.map(band=>load(k,band)))
+      if(life.signal.aborted||serial!==id||pane.dataset.expected!==k)return false
+      pane.replaceChildren(...images.map(img=>img.cloneNode()))
+      pane.dataset.tiles=tiles
       pane.dataset.shown=k
       detail(side)
       pane.classList.remove('pending')
@@ -245,6 +281,7 @@ export function timeline(root,a,b,update,exit,manor=false){
   }
   let ticksFor
   async function refresh(){
+    clearTimeout(timer)
     const id=++serial,list=family(left),i=list.indexOf(left)
     $('air').setAttribute('aria-pressed',String(list===aerial))
     $('space').setAttribute('aria-pressed',String(list===orbit))
@@ -273,7 +310,7 @@ export function timeline(root,a,b,update,exit,manor=false){
     slider.setAttribute('aria-valuetext',label(left)+' · '+year(left))
     $('ruler').style.setProperty('--filled',100*i/(list.length-1)+'%')
     Array.from($('ticks').children).forEach((el,j)=>el.setAttribute('aria-pressed',String(j===i)))
-    setFocus(manor)
+    setFocus(focus)
     const msg=$('timeMessage')
     msg.hidden=true
     const loading=setTimeout(()=>{if(!life.signal.aborted&&id===serial){msg.hidden=false;msg.textContent='Chargement des vues…'}},180)
@@ -289,7 +326,7 @@ export function timeline(root,a,b,update,exit,manor=false){
     }else if(playing){
       if(i===list.length-1)play(false)
       else{
-        load(list[i+1]).catch(()=>{})
+        for(const band of visible)load(list[i+1],band).catch(()=>{})
         timer=setTimeout(next,1550)
       }
     }
@@ -302,12 +339,13 @@ export function timeline(root,a,b,update,exit,manor=false){
   slider.oninput=()=>choose(family(left)[Number(slider.value)])
   $('runYears').onclick=()=>play(!playing)
   listen(document,'visibilitychange',()=>{if(document.hidden)play(false)})
-  if(manor)$('timeManor').click()
-  else position()
-  separate(50)
+  visit(focus)
+  ready=true
   play(false)
   refresh()
   return {
+    visit,
+    get sector(){return focus},
     pause:()=>play(false),
     destroy(){life.abort();clearTimeout(timer);loaded.clear();root.replaceChildren()}
   }

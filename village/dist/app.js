@@ -14,7 +14,33 @@ let game,world,starting=false
 const placeKeys=['','eglise','musee','archeoparc','grottes','mairie','bareit']
 const manorAngles={rue:'street',cour:'yard',porche:'arch'}
 let sceneKey='',parcelKey='',navigation=0,comparison,timeKey='evolution',timeRequest=0
+const districtButtons=[...document.querySelectorAll('#districts button')]
+function markSector(key){
+  const area=key==='nord'||key==='sud'?key:key==='grottes'?null:'bourg'
+  for(const btn of districtButtons)btn.setAttribute('aria-pressed',String(btn.dataset.sector===area))
+}
+function followSector(){
+  if(mode!=='explore'||story!==null||Math.abs(camera.x)>480||Math.abs(camera.z-30)>1110)return
+  const area=camera.z< -333.33?'nord':camera.z>400?'sud':''
+  if(area===sceneKey||(!area&&sceneKey!=='nord'&&sceneKey!=='sud'&&sceneKey!=='grottes'))return
+  sceneKey=area
+  highlight(-1)
+  syncAddress()
+}
+function exploreSector(key,ms){
+  if(mode==='time')closeTimeline()
+  if(mode==='cad')switchMode(false)
+  closeStory()
+  if(key!=='nord'&&key!=='sud'){go(key==='aa98'?6:0,ms);return}
+  sceneKey=key
+  highlight(-1)
+  syncAddress()
+  const north=key==='nord'
+  fly({x:north?90:0,z:north?-680:745,yaw:north?-.28:.22,pitch:.87,
+       d:mobile()?1410:1040,lift:6},ms)
+}
 function syncAddress(){
+  if(mode!=='time')markSector(sceneKey)
   const photo=modal.open&&modal.classList.contains('gallery')
   const key=mode==='game'?'jeu':photo?'archives/'+(photoIndex+1):
     mode==='time'?timeKey:mode==='cad'?'cadastre'+(parcelKey?'/'+parcelKey:''):sceneKey
@@ -39,7 +65,8 @@ async function followAddress(){
   game?.quit()
   modal.close()
   closeStory()
-  if(key==='evolution'){await openTimeline(arg,other,focus==='aa98');return}
+  if(key==='evolution'){await openTimeline(arg,other,focus);return}
+  if(key==='nord'||key==='sud'){exploreSector(key,0);return}
   if(mode==='time')closeTimeline()
   if(key==='jeu'){await startGame();return}
   if(key==='cadastre'){
@@ -66,7 +93,7 @@ function closeTimeline(){
   syncAddress()
   invalidate()
 }
-async function openTimeline(a,b,manor=false){
+async function openTimeline(a,b,focus=''){
   if(mode==='cad')await switchMode(false)
   if(mode==='time')closeTimeline()
   modal.close()
@@ -80,7 +107,7 @@ async function openTimeline(a,b,manor=false){
     if(mode!=='time'||timeRequest!==request)return
     document.body.classList.add('time-mode')
     $('evolution').hidden=false
-    comparison=timeline($('evolution'),a,b,key=>{timeKey=key;syncAddress()},closeTimeline,manor)
+    comparison=timeline($('evolution'),a,b,(key,area)=>{timeKey=key;markSector(area);syncAddress()},closeTimeline,focus)
   }catch(error){
     if(timeRequest!==request)return
     closeTimeline()
@@ -130,6 +157,7 @@ function placePins(view,w,h) {
     const keyNear=story===i
     const hidden=depth<12||camera.d>920||keyNear||X<half+6||X>w-half-6||
       Y<(mobile()?181:w<=950?189:134)||Y>h-(mobile()?115:96)||
+      (X<half+(mobile()?72:108)&&Math.abs(Y-h*.48)<(h<=570&&w>h?55:118))||
       (X>w-half-(mobile()?53:90)&&Math.abs(Y-(h/2+40))<(mobile()?145:184))||
       occupied.some(([a,b,r])=>Math.abs(X-a)<half+r+10&&Math.abs(Y-b)<66)
     el.style.visibility=hidden?'hidden':'visible'
@@ -229,7 +257,7 @@ function showPlace(index,step=-1) {
   $('toGallery').onclick=$('storyCover').onclick=()=>openGallery(p.image)
   if(index===6){
     for(const [key,id] of Object.entries(manorAngles))$(id).onclick=()=>manorView(key)
-    $('pastManor').onclick=()=>openTimeline('1957','2024',true)
+    $('pastManor').onclick=()=>openTimeline('1957','2024','aa98')
     $('findManor').onclick=async()=>{await switchMode(true);if(mode==='cad')map.find('AA 98')}
   }
   if(step>=0){
@@ -329,13 +357,13 @@ function openGallery(n=0) {
 }
 function help(sourcesOnly=false){
   comparison?.pause()
-  const intro=`<h2>Explorer le village</h2><p>Choisissez une vue en bas de l’écran ou touchez un repère pour découvrir le lieu.</p>
+  const intro=`<h2>Explorer le village</h2><p>Les boutons Nord, Bourg et Sud à gauche changent de secteur en 3D et dans la frise. Choisissez une vue en bas de l’écran ou touchez un repère pour découvrir le lieu.</p>
     <ul><li>Faites glisser pour vous déplacer.</li><li>Tournez et inclinez avec le clic droit ou avec Maj et le clic gauche. Sur mobile, pivotez à deux doigts.</li><li>Zoomez avec la molette, les boutons ou deux doigts.</li>
     <li>Les touches directionnelles déplacent la vue. Avec Maj, elles orientent la caméra. La touche Début recentre la vue.</li>
     <li>Sélectionnez une vue une seconde fois pour ouvrir sa fiche. Le soleil change la lumière. La boussole rétablit le nord.</li>
     <li>Pour partager une vue ou une photo, ouvrez la fiche et choisissez « Copier le lien ». Vous pouvez aussi copier l’adresse d’une parcelle après sa sélection.</li></ul>`
   displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
-    <h3>Évolution du village</h3><p>Déplacez le curseur du bas pour changer la date ou lancez la lecture. Déplacez la ligne verticale pour comparer deux clichés et choisissez les dates en haut de chaque côté. Décochez « Comparer » pour voir une seule image. Zoomez sur AA 98 ou déplacez la carte. Les vols aériens de l’IGN et les images satellites SPOT sont deux séries distinctes. Les années sans couverture sont omises et les écarts entre les repères ne sont pas proportionnels au temps.</p>
+    <h3>Évolution du village</h3><p>Déplacez le curseur du bas pour changer la date ou lancez la lecture. Déplacez la ligne verticale pour comparer deux clichés et choisissez les dates en haut de chaque côté. Décochez « Comparer » pour voir une seule image. Glissez vers le haut ou le bas pour parcourir les 2,2 km de vues continues. Les flèches haut et bas déplacent aussi la carte. Les vols aériens de l’IGN et les images satellites SPOT sont deux séries distinctes. Les années sans couverture sont omises et les écarts entre les repères ne sont pas proportionnels au temps.</p>
     <h3>Le carnet de la Dame</h3><p>Choisissez Jouer pour vous déplacer à pied et résoudre sept énigmes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
     <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
     <p>Les paysages utilisent les données IGN et cadastrales sous Licence Ouverte 2.0. Les tracés de voirie sont issus d’OpenStreetMap.</p>
@@ -377,6 +405,7 @@ function pan(dx,dy){
   const side=dx*scale,fwd=dy*scale/(mode==='cad'||!draw?1:Math.sin(camera.pitch))
   camera.x=clamp(camera.x-side*Math.cos(yaw)-fwd*Math.sin(yaw),-3100,2200)
   camera.z=clamp(camera.z+side*Math.sin(yaw)-fwd*Math.cos(yaw),-2800,2800)
+  followSector()
   invalidate()
 }
 function rotate(a,b) {
@@ -473,9 +502,18 @@ function actions(){
   input(canvas)
   input(plan)
   $('tour').onclick=()=>showPlace(tour[0],0)
-  $('brand').onclick=$('explore').onclick=()=>{closeStory();go(0)}
+  $('brand').onclick=()=>{closeStory();go(0)}
+  $('explore').onclick=()=>exploreSector(comparison?.sector)
+  for(const b of districtButtons)b.onclick=()=>{
+    if(comparison)comparison.visit(b.dataset.sector)
+    else exploreSector(b.dataset.sector)
+  }
   $('museum').onclick=()=>openGallery()
-  $('time').onclick=()=>openTimeline()
+  $('time').onclick=()=>{
+    const [,a,b]=timeKey.split('/')
+    const area=sceneKey.startsWith('bareit')?'aa98':sceneKey
+    openTimeline(a,b,area)
+  }
   $('cad').onclick=()=>switchMode(true)
   $('reset').onclick=reset
   $('plus').onclick=()=>zoom(.75)
@@ -534,6 +572,7 @@ async function init(){
     switchMode(false)
     if(view.place===6){go(6);return}
     camera={...preset(0),...view,pitch:.94}
+    followSector()
     invalidate()
   },key=>{parcelKey=key;syncAddress()})
   try{draw=renderer(canvas,data,alt)}catch(error){console.error(error)}
@@ -549,6 +588,7 @@ async function init(){
   render()
   $('loading').hidden=true
   addEventListener('hashchange',followAddress)
+  markSector('bourg')
   if(location.hash)await followAddress()
   document.fonts.ready.then(invalidate)
 }

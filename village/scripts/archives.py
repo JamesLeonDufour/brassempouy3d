@@ -1,5 +1,5 @@
 """Télécharge des fichiers et miniatures existants, sans retoucher les originaux."""
-from donnees import ROOT, get, aerial, raster
+from donnees import ROOT, get, aerial
 
 BASE = 'https://upload.wikimedia.org/wikipedia/commons/'
 FILES = {
@@ -35,5 +35,7 @@ if __name__ == '__main__':
         download(name, src, size, folder)
         download(name, src, 250, mini)
     aerial()
-    (mini / 'ancien.png').write_bytes(raster('petit-ancien.png',
-        'ORTHOIMAGERY.ORTHOPHOTOS.1950-1965', 192, '43.6314,-0.69883,43.6374,-0.69057','image/png'))
+    (mini / 'ancien.png').write_bytes(get('mini-axe.png', 'https://data.geopf.fr/wms-r/wms',
+        SERVICE='WMS',VERSION='1.3.0',REQUEST='GetMap',STYLES='',CRS='EPSG:4326',
+        LAYERS='ORTHOIMAGERY.ORTHOPHOTOS.1950-1965',WIDTH=105,HEIGHT=251,
+        BBOX='43.6242,-0.7004,43.6440,-0.689',FORMAT='image/png'))

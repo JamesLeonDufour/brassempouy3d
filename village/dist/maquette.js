@@ -60,14 +60,21 @@ export function makeVillage(data,alt,trees,actor) {
       const pt=(x,z)=>[x,alt(x,z),z]
       for(let x=x1;x<x2;x+=s)for(let z=z1;z<z2;z+=s){
         const p=[pt(x,z),pt(x+s,z),pt(x+s,z+s),pt(x,z+s)]
-        if(s===30 && x>=-390&&x<=360&&z>=-390&&z<=360){
+        // Les deux côtés des jonctions 4/6 partagent un sommet tous les 2 m.
+        // À la jonction 6/30, seules les faces du maillage large sont à découper.
+        const contact=(x0,z0,x1,z1)=>x+s>=x0&&x<=x1&&z+s>=z0&&z<=z1&&
+          (x===x1||x+s===x0||z===z1||z+s===z0||x===x0||x+s===x1||z===z0||z+s===z1)
+        if(s===30?contact(-480,-1080,480,1140):contact(-360,-360,360,360)){
           const center=pt(x+s/2,z+s/2)
           for(let t=0;t<4;t++){
             const a=p[t],b=p[(t+1)%4]
             let prev=a
-            if((a[0]===b[0]&&abs(a[0])===360)||(a[2]===b[2]&&abs(a[2])===360)){
-              for(let h=2;h<30;h+=2) {
-                const mid=pt(a[0]+(b[0]-a[0])*h/30,a[2]+(b[2]-a[2])*h/30)
+            const X=s===30?480:360,Z=s===30?1110:360,C=s===30?30:0
+            if((a[0]===b[0]&&abs(a[0])===X&&abs((a[2]+b[2])/2-C)<Z)||
+               (a[2]===b[2]&&abs(a[2]-C)===Z&&abs((a[0]+b[0])/2)<X)){
+              const step=s===30?6:2
+              for(let h=step;h<s;h+=step) {
+                const mid=pt(a[0]+(b[0]-a[0])*h/s,a[2]+(b[2]-a[2])*h/s)
                 face([center,prev,mid],0xffffff,0,1,true)
                 prev=mid
               }
@@ -78,10 +85,14 @@ export function makeVillage(data,alt,trees,actor) {
       }
     }
     grid(-360,-360,360,360,4)
-    grid(-3600,-3600,3600,-360,30)
-    grid(-3600,360,3600,3600,30)
-    grid(-3600,-360, -360,360,30)
-    grid(360,-360,3600,360,30)
+    grid(-480,-1080,480,-360,6)
+    grid(-480,360,480,1140,6)
+    grid(-480,-360,-360,360,6)
+    grid(360,-360,480,360,6)
+    grid(-3600,-3600,3600,-1080,30)
+    grid(-3600,1140,3600,3600,30)
+    grid(-3600,-1080,-480,1140,30)
+    grid(480,-1080,3600,1140,30)
   }
   function point(x,z,a,dx,y,dz) {
     return [x+cos(a)*dx-sin(a)*dz,y,z+sin(a)*dx+cos(a)*dz]
@@ -148,7 +159,7 @@ export function makeVillage(data,alt,trees,actor) {
     if([44,45,46,47,145,136,137].includes(index))return
     const p=parse(poly),a=angle*.001
     const x=p.reduce((n,q)=>n+q[0],0)/p.length,z=p.reduce((n,q)=>n+q[1],0)/p.length
-    const y=alt(x,z),h=height*.1,near=hypot(x,z)<370
+    const y=alt(x,z),h=height*.1,near=abs(x)<480&&abs(z-30)<1110
     const E=base!=null&&abs(base/10-y-h)<3?max(base/10,y+2):y+h
     const color=usage===1?0xcabb97:pick(palettes.walls)
     const tiles=usage===1?0x858783:pick(palettes.tiles),shutter=pick(palettes.shutters)
@@ -377,14 +388,14 @@ export function makeVillage(data,alt,trees,actor) {
     }
   }
   function tree([x,z,h,type]) {
-    const y=alt(x,z),close=abs(x)<325&&abs(z)<325||hypot(x+1932,z-550)<140
+    const y=alt(x,z),close=abs(x)<470&&abs(z-30)<1100||hypot(x+1932,z-550)<140
     const c=type?0x376944:pick(palettes.leaves)
     if(!close) {
       crown(x,y-h*.23,z,h*.88,h*1.3,c,1)
       return
     }
     frustum(x,z,y-.5,h*.036,h*.019,h*.6,5,0x74503a)
-    crown(x,y+.18*h,z,h*(type?.146:.402),h*.84,c,type?4:3)
+    crown(x,y+.18*h,z,h*(type?.146:.402),h*.84,c,abs(z)>360?2:type?4:3)
     if(!type&&abs(x)<170&&abs(z)<240){
       const a=rand()*TAU
       for(const j of [a,a+2.6])crown(x+cos(j)*h*.254,y+.17*h,z+sin(j)*h*.254,h*.25,h*(.42+.2*rand()),c,2)
@@ -411,12 +422,13 @@ export function makeVillage(data,alt,trees,actor) {
     cells.get(key).items.push(t)
   }
   const forestStart=offset/4
-  let shadowEnd=forestStart
+  let shadowEnd=forestStart,outerShadowEnd=forestStart
   for(const {x,z,items} of [...cells.values()].sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z))){
     const first=offset/4
     for(const t of items)tree(t)
     groups.push({first,count:offset/4-first,x,z})
     if(abs(x)<390&&abs(z)<390)shadowEnd=offset/4
+    if(abs(x)<600&&abs(z)<1250)outerShadowEnd=offset/4
   }
-  return {vertices:u.subarray(0,offset*4),groundEnd,shadowEnd,forestStart,groups}
+  return {vertices:u.subarray(0,offset*4),groundEnd,shadowEnd,outerShadowEnd,forestStart,groups}
 }

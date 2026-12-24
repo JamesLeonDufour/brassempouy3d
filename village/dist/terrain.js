@@ -10,16 +10,22 @@ export async function dataset(name) {
   return new Response(stream).json()
 }
 
-export function relief({near,far}) {
-  function sample(grid, width, x, z) {
-    const u = clamp(x+(width-1)/2,0,width-1.001), v = clamp(z+(width-1)/2,0,width-1.001)
+export function relief({near,far,axis}) {
+  const extended=Int16Array.from(axis||[])
+  for(let i=1;i<extended.length;i++)if(i%161)extended[i]+=extended[i-1]
+  function sample(grid, width, x, z, height=width) {
+    const u = clamp(x+(width-1)/2,0,width-1.001), v = clamp(z+(height-1)/2,0,height-1.001)
     const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*width+i
     return ((1-b)*((1-a)*grid[k]+a*grid[k+1])+b*((1-a)*grid[k+width]+a*grid[k+width+1]))*.2-124
   }
   return (x,z) => {
     const t = clamp((Math.max(Math.abs(x),Math.abs(z))-288)/64,0,1)
-    if (t===1) return sample(far,241,x/30,z/30)
-    return (1-t)*sample(near,181,x/4,z/4)+t*sample(far,241,x/30,z/30)
+    if(t===0)return sample(near,181,x/4,z/4)
+    const edge=Math.min(480-Math.abs(x),1110-Math.abs(z-30))
+    const f=extended.length?clamp((edge-6)/54,0,1):0
+    const outer=(f===1?0:(1-f)*sample(far,241,x/30,z/30))+
+      (f===0?0:f*sample(extended,161,x/6,(z-30)/6,371))
+    return t===1?outer:(1-t)*sample(near,181,x/4,z/4)+t*outer
   }
 }
 
@@ -62,7 +68,7 @@ export function paintLand(ctx, {fields,woods,roads}, detail) {
   for (const field of fields) {
     const fill=palette[Math.floor(rand()*palette.length)]
     const stripe=rand(), angle=rand()-.5
-    if (detail && (Math.abs(field[0])>700||Math.abs(field[1])>700)) continue
+    if (detail && (Math.abs(field[0])>700||Math.abs(field[1]-30)>1400)) continue
     ctx.beginPath()
     path(ctx,field)
     ctx.closePath()
@@ -100,17 +106,19 @@ export function paintLand(ctx, {fields,woods,roads}, detail) {
   paintRoads(ctx,roads)
 }
 
-export function groundTextures(data) {
+export function groundTextures(data,maxDimension=4096) {
   const rand = random(10423)
   const layers=[]
   const trees=[]
-  for (const span of [7200,800]) {
-    const detail = span===800
+  for (const span of [7200,1000]) {
+    const detail = span===1000
+    const length=detail?2300:7200,cz=detail?30:0
     const canvas = document.createElement('canvas')
-    const dim = canvas.width = canvas.height = 2048
+    const dim=canvas.width=Math.min(2048,maxDimension)
+    const height=canvas.height=detail?Math.min(4096,maxDimension):dim
     const ctx = canvas.getContext('2d',{alpha:false,willReadFrequently:true})
-    const s = dim/span
-    ctx.setTransform(s,0,0,s,dim/2,dim/2)
+    const s=dim/span,sy=height/length
+    ctx.setTransform(s,0,0,sy,dim/2,height/2-cz*sy)
     paintLand(ctx,data,detail)
     for (const [, , , poly] of data.buildings) {
       ctx.beginPath()
@@ -122,15 +130,15 @@ export function groundTextures(data) {
       ctx.stroke()
       ctx.fill()
     }
-    const bitmap = ctx.getImageData(0,0,dim,dim).data
+    const bitmap = ctx.getImageData(0,0,dim,height).data
     function land(x,z) {
-      const px=Math.floor(x*s+dim/2), pz=Math.floor(z*s+dim/2)
-      if (px<0||pz<0||px>=dim||pz>=dim) return 0
+      const px=Math.floor(x*s+dim/2), pz=Math.floor((z-cz)*sy+height/2)
+      if (px<0||pz<0||px>=dim||pz>=height) return 0
       const k=(pz*dim+px)*4, r=bitmap[k], g=bitmap[k+1]
       return r===104&&g===142 ? 2 : (g>r+6 && bitmap[k+2]<150?1:0)
     }
     function tree(x,z,size,kind) {
-      if (detail || Math.max(Math.abs(x),Math.abs(z))>395)
+      if (detail || Math.abs(x)>495 || Math.abs(z-30)>1145)
         trees.push([x,z,size,kind])
       ctx.fillStyle='#284a2a3d'
       ctx.beginPath()
@@ -138,13 +146,14 @@ export function groundTextures(data) {
       ctx.fill()
     }
     const step = detail?6.7:23
-    for (let i=-span/2+step;i<span/2;i+=step) for (let j=-span/2+step;j<span/2;j+=step) {
+    for (let i=-span/2+step;i<span/2;i+=step) for (let j=cz-length/2+step;j<cz+length/2;j+=step) {
       const x=i+(rand()-.5)*step,z=j+(rand()-.5)*step
       if(x>11&&x<67&&z>267&&z<321)continue
       const type=land(x,z)
+      if(detail&&Math.abs(z)>360&&type===2&&rand()<.48)continue
       if (type===2 && ((x+1932)**2+(z-550)**2>420))
-        tree(x,z,detail?7+rand()*6:11+rand()*7,0)
-      else if (detail && type && rand()<(Math.abs(x)<95?.185:.054)
+        tree(x,z,detail?(Math.abs(z)>360?9:7)+rand()*6:11+rand()*7,0)
+      else if (detail && Math.abs(z)<=360 && type && rand()<(Math.abs(x)<95?.185:.054)
            && land(x+2,z)&&land(x-2,z)&&land(x,z+2)&&land(x,z-2))
         tree(x,z,3+rand()*6,rand()<.16?1:0)
     }
@@ -153,20 +162,30 @@ export function groundTextures(data) {
       for (const [x,z,h,k] of [[-12,7,10,1],[-4,10,6,0],[6,9,7,0],[13,3,8,1],[-30,20,7,0],
         [-42,22,10,0],[26,33,8,0],[21,38,7,0],[-12,43,6,0],[-27,48,8,1],[26,74,7,1],
         [40,35,10,1],[44,64,7,0],[47,50,5,0],[44,24,7,0],[-20,79,10,1],[-40,-10,9,0],[-60,4,8,1],[-32,80,7,0],[-51,62,7,1],[-22,70,6,0],[24,-25,7,0],[12,-12,6,1],[9,6,6,1],[15,11,7,0],[20,5,7,0],[50,29,6,0],[45,32,8,0],[75,46,7,0],[73,50,6,0],[79,57,9,0],[75,63,7,1],[39,20,7,0]]) tree(x,z,h,k)
-      // Petites haies le long des parcelles non bâties.
+      // Hors du bourg, les haies suivent les indices de végétation de l’orthophoto.
+      // Les bois de la BD TOPO, les routes et les bâtiments sont déjà traités.
+      let cell=0
+      for(const delta of data.hedges||[]){
+        cell+=delta
+        const x=(5*(cell%136)+3.5)*920/680-460+(rand()-.5)*3
+        const z=(5*Math.floor(cell/136)+3.5)*2200/1626-1066.67+(rand()-.5)*3
+        if(land(x,z)===1&&land(x+1.5,z)&&land(x-1.5,z)&&land(x,z+1.5)&&land(x,z-1.5))
+          tree(x,z,4.5+rand()*5.4,0)
+      }
+      // Dans le bourg, petites haies le long des parcelles non bâties.
       for (const p of data.fields) {
-        if(Math.abs(p[0])>210||Math.abs(p[1])>210)continue
+        if(Math.abs(p[0])>300||Math.abs(p[1])>360)continue
         for(let i=2;i<p.length;i+=2){
           const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=Math.hypot(dx,dz)
           if(len<12||rand()>.42)continue
           for(let a=1;a<len;a+=2.15){
             const x=p[i-2]+a*dx/len,z=p[i-1]+a*dz/len
-            if (land(x,z)===1)tree(x,z,rand()*1.9+2.6,0)
+            if (Math.abs(z)<=360&&land(x,z)===1)tree(x,z,rand()*1.9+2.6,0)
           }
         }
       }
-      for(let i=0;i<9100;i++) {
-        const x=rand()*560-280,z=rand()*560-280
+      for(let i=0;i<15400;i++) {
+        const x=rand()*560-280,z=rand()*2140-1040
         if(land(x,z)!==1) continue
         ctx.fillStyle=rand()<.4?'#fff3b05e':'#54713329'
         ctx.fillRect(x,z,.3+rand()*1.7,.3+rand()*.45)
