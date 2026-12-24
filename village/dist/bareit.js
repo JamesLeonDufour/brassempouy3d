@@ -36,6 +36,10 @@ export function bareit({point,face,box,gable,frustum,crown,tree,rand,alt}){
     }
     function window(u,v,y,h=1.86,w=1.12,shut=false){
       const j=Math.sign(v)
+      // Le terrain monte de la tourelle aux communs. Maintenir les appuis hors du sol.
+      const [X,,Z]=p(u,y,v+j*.18)
+      const offset=Math.max(0,alt(X,Z)+.24-y)
+      if(offset>0){y+=offset;h=Math.max(.65,h-offset)}
       b(u,v,y-.12,w+.33,.15,h+.27,ivory)
       b(u,v+j*.08,y,w,.08,h,shut?red:glass,shut?1:3)
       b(u,v+j*.12,y-.14,w+.42,.29,.12,trim)

@@ -8,7 +8,9 @@ Une visite interactive de Brassempouy, dans les Landes. Survolez les 556 bâtime
 
 Ouvrir [le point bas de la rue du Musée](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/132) et avancer sur le graphique jusqu’au clocher. La rue gagne 9,66 m en 188 m, soit 5,1 % en moyenne. [Les 30 m les plus raides](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/191) atteignent 6,8 %. Le terrain 3D conserve les proportions du [modèle LiDAR HD de l’IGN](village/SOURCES.md#relief).
 
-Dans [le jeu](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu), faire glisser la vue pour tourner autour du personnage. **R** revient derrière lui, **V** alterne entre rue, balade et survol. **F** masque les commandes et **L** change la lumière.
+Le menu **Relief** propose sept promenades, soit 3,596 km au total. Essayer [la descente au nord vers Gaujacq](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/duc/720), [le retour depuis le sud](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/amou/860/retour) ou [la remontée du chemin de Labache](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/labache/80/retour). Le bouton jaune lance la promenade. Faire glisser le paysage pour regarder autour de soi. **Afficher RGE ALTI** superpose le deuxième profil de l’IGN à celui du LiDAR.
+
+Dans [le jeu](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu), faire glisser la vue pour tourner autour du personnage. **R** revient derrière lui, **V** alterne entre rue, balade et survol. **F** masque les commandes et **L** change la lumière. La hauteur du sol et le dénivelé jusqu’à l’objectif s’affichent sous le carnet.
 
 ## Du nord au sud
 

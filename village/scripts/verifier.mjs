@@ -3,7 +3,7 @@ import { readFileSync, statSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
 import {aerial,orbit,picture,selection,bands} from '../dist/evolution.js'
-import {read,slope} from '../dist/pente.js'
+import {read,slope,stats} from '../dist/pente.js'
 import {direction,sight} from '../dist/camera-jeu.js'
 import {stages,route,distance,nearest,barriers,buildings} from '../dist/parcours.js'
 import { makeVillage } from '../dist/maquette.js'
@@ -68,16 +68,72 @@ for(const [x,z,height,check] of profile){
   assert.ok(Math.abs(alt(x/100,z/100)+124-height/100)<.06)
   assert.ok(Math.abs(check-height)<95)
 }
+const coarse=relief({...data,strips:[]})
 for(const z of [-1002,-714,732,1080]){
   const i=(z+1080)/6*161
   const height=data.axis.slice(i,i+81).reduce((a,b)=>a+b,0)*.2-124
-  assert.ok(Math.abs(alt(0,z)-height)<.001)
+  assert.ok(Math.abs(coarse(0,z)-height)<.001)
   assert.ok([-300,0,300].some(x=>!blocked([x,z])))
 }
 for(const z of [-1066,1131])assert.ok(blocked([0,z]))
 const model=makeVillage(data,alt,[[100,2,7,0],[-1920,556,8,1],[1900,880,9,0]])
 const floats=new Float32Array(model.vertices.buffer,0,model.vertices.byteLength/4)
 assert.equal(floats.length%12,0)
+// Le sol est composé de grilles jointives. Chaque arête intérieure est partagée
+// par deux faces aux mêmes coordonnées, y compris au contact des bandes LiDAR.
+const pending=new Set(),heights=new Map(),scale=52000000
+function groundVertex(i){
+  const x=floats[i],y=floats[i+1],z=floats[i+2]
+  assert.ok(Number.isInteger(x)&&Number.isInteger(z))
+  const id=(z+3600)*7201+x+3600
+  if(heights.has(id))assert.equal(heights.get(id),y)
+  else heights.set(id,y)
+  return id
+}
+for(let i=0;i<model.groundEnd*4;i+=12){
+  const ids=[groundVertex(i),groundVertex(i+4),groundVertex(i+8)]
+  for(let k=0;k<3;k++){
+    const a=ids[k],b=ids[(k+1)%3]
+    assert.notEqual(a,b)
+    if(!pending.delete(b*scale+a)){
+      assert.ok(!pending.has(a*scale+b))
+      pending.add(a*scale+b)
+    }
+  }
+}
+assert.equal(pending.size,4*240,'Seul le bord extérieur du terrain reste ouvert')
+for(const edge of pending){
+  const a=Math.floor(edge/scale),b=edge%scale
+  const x=a%7201,z=Math.floor(a/7201)
+  assert.ok(((x===0||x===7200)&&b%7201===x)||((z===0||z===7200)&&Math.floor(b/7201)===z))
+}
+console.log('Raccords du relief contrôlés sur',model.groundEnd/3,'triangles.')
+const extra=load('traces')
+let total=0,before=0,after=0,maximum=0
+for(const [name,n] of Object.entries({duc:992,amou:860,camines:420,labache:520,labat:124,grottes:360})){
+  const rows=extra[name],info=stats(rows)
+  assert.equal(info.length,n)
+  assert.ok(Math.abs(slope(rows,info.peak))>5)
+  assert.ok(info.low>50&&info.high<150)
+  const controls=rows.filter(p=>p.length===4)
+  assert.equal(controls.length,Math.floor(n/20)+1)
+  assert.ok(controls.every(p=>Number.isInteger(p[3])&&p[3]>5000&&p[3]<15000))
+  if(name==='labache')assert.equal(rows[40][3]-rows[40][2],581)
+  for(const [a,b,c] of rows){
+    const x=a/100,z=b/100,y=c/100
+    assert.ok(!blocked([x,z]),'Obstacle sur '+name)
+    const gap=Math.abs(alt(x,z)+124-y)
+    before+=Math.abs(coarse(x,z)+124-y)
+    maximum=Math.max(maximum,gap)
+    after+=gap
+    total++
+    // La maille métrique doit effectivement exister dans les triangles affichés.
+    const u=Math.floor(x),v=Math.floor(z),k=(v+3600)*7201+u+3600
+    for(const j of [k,k+1,k+7201,k+7202])assert.ok(heights.has(j),name+' · '+x+', '+z)
+  }
+}
+assert.ok(maximum<.30&&after/total<.025&&after<before*.3)
+console.log(total,'nouveaux points. Écart absolu moyen au LiDAR avant / après en cm', (before*100/total).toFixed(2),(after*100/total).toFixed(2))
 // Contrôler aussi les triangles réellement envoyés à WebGL, par interpolation
 // barycentrique sur les faces du terrain au pas de 1 m.
 const deltas=[]
@@ -179,6 +235,6 @@ console.log('Évolution à la demande :',views.length,'images et',statSync(file(
 const first=readdirSync(file('')).filter(f=>/\.(js|css|html|svg)$/.test(f)&&!game.includes(f)&&!['evolution.js','pente.js','pente.css'].includes(f))
 first.push('data/village.bin','data/osm.bin','assets/fraunces.woff2','assets/dmsans.woff2')
 const bytes=first.reduce((n,f)=>n+statSync(file(f)).size,0)
-assert.ok(bytes<490000, String(bytes))
+assert.ok(bytes<525000, String(bytes))
 console.log('Jeu à la demande :',game.reduce((n,f)=>n+statSync(file(f)).size,0),'octets.')
 console.log('Contrôles réussis. Chargement initial hors compression HTTP :',bytes,'octets.')

@@ -43,6 +43,7 @@ function frames(n=55){
   }
 }
 const initial=pose
+assert.ok(get('altimeter').textContent.includes((alt(pose.x,pose.z)+124).toFixed(1).replace('.',',')))
 point('down',1,50,100)
 point('move',1,120,125)
 assert.ok(pose.yaw>initial.yaw&&pose.pitch>initial.pitch)
@@ -86,6 +87,15 @@ for(let i=0;i<7;i++){
   const mesh=makeVillage(null,alt,null,game.actor)
   assert.ok(mesh.vertices.length>10000)
   click('act')
+  if(i===1){
+    frames(9)
+    point('down',5,50,100)
+    point('move',5,180,120)
+    point('up',5,180,120)
+    const manual=pose.yaw
+    frames(12)
+    assert.equal(pose.yaw,manual)
+  }
   for(let n=0;n<600&&job&&!get('page').open;n++)job(100+85*n)
   assert.equal(get('pageTitle').textContent,stages[i].name)
   assert.ok(get('page').open)

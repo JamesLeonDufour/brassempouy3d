@@ -10,7 +10,7 @@ export async function dataset(name) {
   return new Response(stream).json()
 }
 
-export function relief({near,far,axis,street}) {
+export function relief({near,far,axis,street,strips=[]}) {
   function decode(values,width,scale){
     const grid=new Float32Array(values.length)
     let sum=0
@@ -29,7 +29,7 @@ export function relief({near,far,axis,street}) {
     const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*width+i
     return (1-b)*((1-a)*grid[k]+a*grid[k+1])+b*((1-a)*grid[k+width]+a*grid[k+width+1])
   }
-  return (x,z) => {
+  function base(x,z){
     const t=clamp((Math.max(Math.abs(x),Math.abs(z))-288)/64,0,1)
     const edge=Math.min(480-Math.abs(x),1110-Math.abs(z-30))
     const f=clamp((edge-6)/54,0,1)
@@ -39,6 +39,41 @@ export function relief({near,far,axis,street}) {
     const main=t===1?outer:(1-t)*sample(center,181,x/4,z/4)+t*outer
     return r===0?main:main*(1-r)+r*sample(road,97,x,z-148,337)
   }
+  // Les bandes LiDAR affinent seulement les cellules traversées par les rues.
+  // Une cellule de chaque côté d’un sommet commun reçoit la même altitude.
+  const key=(x,z)=>z*8192+x
+  const raw=new Map(),fine=new Set()
+  for(const [z,x,...deltas] of strips){
+    let h=0
+    for(let i=0;i<deltas.length;i++){
+      const u=x+i
+      h+=deltas[i]
+      raw.set(key(u,z),h/50-124)
+      for(const a of [u-1,u])for(const b of [z-1,z]){
+        const s=a>=-360&&a<360&&b>=-360&&b<360?4:6
+        fine.add(key(Math.floor(a/s)*s,Math.floor(b/s)*s))
+      }
+    }
+  }
+  const refined=(x,z)=>fine.has(key(x,z))
+  for(const [k,h] of raw){
+    if(raw.has(k-1)&&raw.has(k+1)&&raw.has(k-8192)&&raw.has(k+8192))continue
+    const z=Math.round(k/8192),x=k-z*8192
+    raw.set(k,(h+base(x,z))/2)
+  }
+  const vertex=(x,z)=>raw.get(key(x,z))??base(x,z)
+  function height(x,z){
+    if(x< -480||x>=480||z< -1080||z>=1140)return base(x,z)
+    if(Number.isInteger(x)&&Number.isInteger(z))return vertex(x,z)
+    const s=x>=-360&&x<360&&z>=-360&&z<360?4:6
+    if(!refined(Math.floor(x/s)*s,Math.floor(z/s)*s))return base(x,z)
+    // Même diagonale que les deux triangles rendus par la maquette.
+    const a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b
+    return (1-Math.max(u,v))*vertex(a,b)+Math.min(u,v)*vertex(a+1,b+1)+
+      (u>v?(u-v)*vertex(a+1,b):(v-u)*vertex(a,b+1))
+  }
+  height.refined=refined
+  return height
 }
 
 export function path(ctx, coords, scale=1) {

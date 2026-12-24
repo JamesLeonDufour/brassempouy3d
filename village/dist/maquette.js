@@ -78,30 +78,37 @@ export function makeVillage(data,alt,trees,actor) {
     function patch(x1,z1,x2,z2,s) {
       const pt=(x,z)=>[x,alt(x,z),z]
       for(let x=x1;x<x2;x+=s)for(let z=z1;z<z2;z+=s){
+        const medium=s===4||s===6
+        if(medium&&alt.refined?.(x,z)){
+          patch(x,z,x+s,z+s,1)
+          continue
+        }
         const p=[pt(x,z),pt(x+s,z),pt(x+s,z+s),pt(x,z+s)]
-        // Les deux côtés des jonctions 4/6 partagent un sommet tous les 2 m.
-        // À la jonction 6/30, seules les faces du maillage large sont à découper.
-        const contact=(x0,z0,x1,z1)=>x+s>=x0&&x<=x1&&z+s>=z0&&z<=z1&&
-          (x===x1||x+s===x0||z===z1||z+s===z0||x===x0||x+s===x1||z===z0||z+s===z1)
-        const street=s===4&&contact(-48,-20,48,316)
-        if(street||(s===30?contact(-480,-1080,480,1140):s!==1&&contact(-360,-360,360,360))){
-          const center=pt(x+s/2,z+s/2)
-          for(let t=0;t<4;t++){
-            const a=p[t],b=p[(t+1)%4]
-            let prev=a
-            const X=street?48:s===30?480:360,Z=street?168:s===30?1110:360,C=street?148:s===30?30:0
-            if((a[0]===b[0]&&abs(a[0])===X&&abs((a[2]+b[2])/2-C)<Z)||
-               (a[2]===b[2]&&abs(a[2]-C)===Z&&abs((a[0]+b[0])/2)<X)){
-              const step=street?1:s===30?6:2
-              for(let h=step;h<s;h+=step) {
-                const mid=pt(a[0]+(b[0]-a[0])*h/s,a[2]+(b[2]-a[2])*h/s)
-                face([center,prev,mid],0xffffff,0,1,true)
-                prev=mid
-              }
-            }
-            face([center,prev,b],0xffffff,0,1,true)
+        if(s===1){face(p,0xffffff,0,1,true);continue}
+        // Les côtés en contact avec une grille plus fine reprennent ses sommets.
+        // Au raccord 4/6, les deux grilles partagent un point par mètre.
+        const edges=[]
+        for(let t=0;t<4;t++){
+          const a=p[t],b=p[(t+1)%4]
+          const u=(a[0]+b[0])/2,v=(a[2]+b[2])/2
+          const border=(X,Z,C=0)=>(a[0]===b[0]&&abs(u)===X&&abs(v-C)<Z)||
+            (a[2]===b[2]&&abs(v-C)===Z&&abs(u)<X)
+          if(s===30)edges.push(border(480,1110,30)?6:s)
+          else edges.push((s===4&&border(48,168,148))||border(360,360)||
+            alt.refined?.(2*u-x-s,2*v-z-s)?1:s)
+        }
+        if(edges.every(step=>step===s)){face(p,0xffffff,0,1,true);continue}
+        const center=pt(x+s/2,z+s/2)
+        for(let t=0;t<4;t++){
+          const a=p[t],b=p[(t+1)%4],step=edges[t]
+          let prev=a
+          for(let h=step;h<s;h+=step){
+            const mid=pt(a[0]+(b[0]-a[0])*h/s,a[2]+(b[2]-a[2])*h/s)
+            face([center,prev,mid],0xffffff,0,1,true)
+            prev=mid
           }
-        } else face(p,0xffffff,0,1,true)
+          face([center,prev,b],0xffffff,0,1,true)
+        }
       }
     }
     grid(-48,-20,48,316,1)
@@ -152,18 +159,34 @@ export function makeVillage(data,alt,trees,actor) {
     for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
       const u=(i+.5)*w/nx-.55
       const v=h-(ny-j-.27)*(h/ny),t=min(1.61,h/ny*.52)
+      // Poser chaque seuil sur le terrain devant sa travée, y compris côté vallée.
+      const level=(du,depth)=>{
+        const [X,,Z]=p(u+du,0,depth)
+        return alt(X,Z)-y
+      }
       if(!j&&i===door) {
-        rect(u-.16,-.35,1.43,2.95,0xfff0cd,.057)
-        rect(u-.06,-.4,1.22,2.8,shutter,.09)
+        const lo=level(-.15,.22),hi=level(1.25,.22)
+        const floor=max(lo,hi,level(.55,.35))+.065
+        if(floor+2.35>h)continue
+        const rise=min(1,(h-floor-.08)/2.52)
+        const doorRect=(du,bottom,w,d,c,k,kind)=>rect(u+du,floor+bottom*rise,w,d*rise,c,k,kind)
+        doorRect(-.16,-.05,1.43,2.52,0xfff0cd,.057)
+        doorRect(-.06,0,1.22,2.32,shutter,.09)
         if(detail){
-          rect(u+.11,1.48,.9,.72,0x403938,.13,3)
-          rect(u+.52,1.48,.064,.72,shutter,.15)
-          rect(u+.11,1.8,.9,.05,shutter,.15)
-          rect(u+.1,.33,.92,.89,0x735442,.11)
-          rect(u+.14,.37,.84,.81,shutter,.13)
-          rect(u+.91,1.04,.16,.048,0xecc270,.16)
+          const [X,,Z]=p(u+.55,0,.2)
+          const base=min(lo,hi,level(.55,.44))-.35
+          box(X,Z,y+base,1.59,.48,floor-base,0xb5a180,a)
+          box(X,Z,y+floor-.08,1.62,.49,.09,0xe2d3b7,a)
+          doorRect(.11,1.39,.9,.72,0x403938,.13,3)
+          doorRect(.52,1.39,.064,.72,shutter,.15)
+          doorRect(.11,1.71,.9,.05,shutter,.15)
+          doorRect(.1,.26,.92,.89,0x735442,.11)
+          doorRect(.14,.30,.84,.81,shutter,.13)
+          doorRect(.91,1,.16,.048,0xecc270,.16)
         }
       } else {
+        const planter=detail&&!j&&rand()<.26
+        if(!j&&v<level(.5,.2)+.32)continue
         rect(u-.12,v-.11,1.25,t+.23,0xfff4da,.05)
         rect(u,v,1.02,t,0x394244,.09,3)
         if(detail){
@@ -173,7 +196,7 @@ export function makeVillage(data,alt,trees,actor) {
           rect(u+1.15,v,.39,t,shutter,.105)
           rect(u-.15,v-.13,1.32,.14,0xb8a081,.15)
           for(const dx of [-.51,1.15])for(const dy of [.2,t-.25])rect(u+dx,v+dy,.38,.055,0x483524,.135)
-          if(!j&&rand()<.26){
+          if(planter){
             const [X,Y,Z]=p(u+.5,v-.18,.29)
             box(X,Z,Y,1.09,.36,.25,0xb04e2a,a)
             for(let k=0;k<4;k++){
@@ -196,7 +219,7 @@ export function makeVillage(data,alt,trees,actor) {
     const tiles=usage===1?0x858783:pick(palettes.tiles),shutter=pick(palettes.shutters)
     for(let i=0;i<p.length;i++){
       const [x0,z0]=p[i],[x1,z1]=p[(i+1)%p.length]
-      const b=min(y-2.8,alt(x0,z0)-1,alt(x1,z1)-1)
+      const b=min(y-2.8,alt(x0,z0)-1,alt(x1,z1)-1,alt((x0+x1)/2,(z0+z1)/2)-1)
       const wall=(low,high,col,kind)=>face([[x0,low,z0],[x0,high,z0],[x1,high,z1],[x1,low,z1]],col,kind)
       wall(b,E,color,5)
       const wa=Math.atan2(z1-z0,x1-x0),l=hypot(x1-x0,z1-z0)
@@ -211,7 +234,18 @@ export function makeVillage(data,alt,trees,actor) {
       if(near&&l>1){
         box(mx,mz,E-.31,l+.15,.26,.18,0x926a50,wa)
         box(mx,mz,E-.16,l+.35,.5,.18,tiles,wa)
-        box(mx,mz,ground-1,l,.12,1.38,0xc0a580,wa)
+        // Un soubassement continu suit le dénivelé au pied du mur.
+        const count=Math.ceil(l/2)
+        const basePoint=t=>{
+          const [X,,Z]=point(x0,z0,wa,l*t,0,-.04)
+          return [X,min(E-.25,alt(X,Z)+.32),Z]
+        }
+        let left=basePoint(0)
+        for(let j=1;j<=count;j++){
+          const right=basePoint(j/count)
+          face([[left[0],b,left[2]],left,right,[right[0],b,right[2]]],0xc0a580)
+          left=right
+        }
         if(l>4){
           for(let k=0;k<(E-ground)/.48-1;k++){
             const [X,Y,Z]=point(x0,z0,wa,.16,E-.71-k*.48,0)
@@ -306,7 +340,7 @@ export function makeVillage(data,alt,trees,actor) {
   }
   function museum() {
     const x=32,z=56,a=-.174,y=alt(x,z)
-    box(x,z,y-3,10.3,23,9.2,0xcea477,a)
+    box(x,z,y-5,10.3,23,11.2,0xcea477,a)
     for(let i=0;i<6;i++) {
       const c=i%2?0xe4c38b:0xf0d4a0
       box(x,z,y+6.2+i*.55,11-i,23.8-i,.56,c,a)
@@ -317,8 +351,8 @@ export function makeVillage(data,alt,trees,actor) {
       const [X,Y,Z]=point(x,z,a,i*5.2,y+2,0)
       box(X,Z,Y,.25,20,3.84,0x456565,a,3)
       for(let j=-4;j<=4;j++){
-        const [X,Y,Z]=point(x,z,a,i*5.35,y-2,j*2.35)
-        box(X,Z,Y,.48,.42,8.3,0xeac88c,a)
+        const [X,Y,Z]=point(x,z,a,i*5.35,y-4,j*2.35)
+        box(X,Z,Y,.48,.42,10.3,0xeac88c,a)
       }
     }
     // Drapeau à la mairie

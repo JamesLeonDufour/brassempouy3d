@@ -1,20 +1,17 @@
-"""Contrôle du profil entre le virage près de Bareit et la place de l’Église."""
+"""Calcul et comparaison des sept profils de Brassempouy."""
 import argparse
 import json
 import time
-import xml.etree.ElementTree as ET
 import numpy as np
 from shapely.geometry import LineString
-from donnees import get, OUT, LON, LAT, DX, DZ
+from donnees import get, CACHE, OUT, LON, LAT, DX, DZ, osm, save
+from voies import tracks
 
 API = 'https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json'
 
 
 def centerline():
-    root = ET.fromstring(get('osmfull', 'https://api.openstreetmap.org/api/0.6/map',
-                              bbox='-0.749,43.602,-0.657,43.669'))
-    coords = {n.get('id'): ((float(n.get('lon'))-LON)*DX, (LAT-float(n.get('lat')))*DZ)
-              for n in root.iter('node')}
+    root, coords = osm()
 
     def way(ref):
         return [coords[n.get('ref')] for n in root.find(f'.//way[@id="{ref}"]').findall('nd')][::-1]
@@ -26,21 +23,42 @@ def centerline():
     return np.array([path.interpolate(i).coords[0] for i in range(0,321,2)])
 
 
-def elevations(key, lon, lat):
+def elevations(key, lon, lat, name=''):
     result = []
     for i in range(0,len(lon),48):
         part = slice(i,i+48)
         x,y = ['|'.join(f'{v:.8f}' for v in axis[part]) for axis in (lon,lat)]
-        raw = get(f'profil-{key}-{i}.json', API, resource=key,lon=x,lat=y,
+        filename = f'profil-{name}{key}-{i}.json'
+        cached = (CACHE/filename).exists()
+        raw = get(filename, API, resource=key,lon=x,lat=y,
                   delimiter='|',measures='false',zonly='false')
         points = json.loads(raw)['elevations']
         assert len(points)==len(lon[part])
         for a,b,p in zip(lon[part],lat[part],points):
             assert abs(a-p['lon'])<.000001 and abs(b-p['lat'])<.000001
-            assert 95<p['z']<150, 'Vérifier la couverture altimétrique'
+            assert 50<p['z']<150, 'Vérifier la couverture altimétrique'
             result.append(p['z'])
-        time.sleep(.25)
+        if not cached:
+            time.sleep(.25)
     return np.array(result)
+
+
+def more_profiles():
+    profiles = {}
+    for name, xy in tracks(*osm()):
+        lon, lat = LON+xy[:,0]/DX, LAT-xy[:,1]/DZ
+        lidar = elevations('ign_lidar_hd_mnt_mono_wld',lon,lat,name+'-')
+        rge = elevations('ign_rge_alti_wld',lon[::10],lat[::10],name+'-')
+        delta = abs(lidar[::10]-rge)
+        slopes = (lidar[15:]-lidar[:-15])*100/30
+        print(name, len(xy), 'points, départ et arrivée',lidar[0],lidar[-1],
+              'pentes',round(min(slopes),2),round(max(slopes),2),
+              'écart RGE moyen / max',round(delta.mean(),2),round(delta.max(),2),flush=True)
+        rows = np.rint(np.column_stack([xy,lidar])*100).astype(int).tolist()
+        for row, value in zip(rows[::10], rge):
+            row.append(round(float(value)*100))
+        profiles[name] = rows
+    save('traces',profiles)
 
 
 def compare(lon, lat):
@@ -82,5 +100,6 @@ if __name__ == '__main__':
     (OUT/'pente.json').write_text(json.dumps(rows,separators=(',',':')),encoding='utf-8')
     for i in [0,24,66,88,103,120,140,160]:
         print(2*i, f'{lat[i]:.8f}', f'{lon[i]:.8f}', lidar[i],rge[i])
+    more_profiles()
     if args.comparer:
         compare(lon, lat)

@@ -71,7 +71,7 @@ async function followAddress(){
   if(key==='nord'||key==='sud'){exploreSector(key,0);return}
   if(mode==='time')closeTimeline()
   if(key==='jeu'){await startGame();return}
-  if(key==='pente'){await showProfile(arg);return}
+  if(key==='pente'){await showProfile([arg,other,focus]);return}
   if(key==='cadastre'){
     await switchMode(true)
     if(navigation===id&&mode==='cad'&&/^[a-z0-9]{2,20}$/.test(arg))map.find(arg)
@@ -193,7 +193,7 @@ function render(){
     return
   }
   projectionNow=projection(camera,alt,w,h)
-  draw(projectionNow,game?.light??light,w,h,game?Math.min(dpr,1.4):dpr,game?.actor)
+  draw(projectionNow,game?.light??light,w,h,game||grade?Math.min(dpr,1.4):dpr,game?.actor)
   if(grade)return
   if(game){game.overlay(projectionNow,w,h);return}
   placePins(projectionNow,w,h)
@@ -327,6 +327,7 @@ modal.onclose=()=>{if(!modal.open){selectNav(mode);syncAddress()}}
 let photoIndex=0
 function openGallery(n=0) {
   comparison?.pause()
+  grade?.pause()
   selectNav('museum')
   photoIndex=(n+photos.length)%photos.length
   const photo=photos[photoIndex], [file,title,date,desc]=photo
@@ -369,7 +370,7 @@ function help(sourcesOnly=false){
     <li>Pour partager une vue ou une photo, ouvrez la fiche et choisissez « Copier le lien ». Vous pouvez aussi copier l’adresse d’une parcelle après sa sélection.</li></ul>`
   displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
     <h3>Évolution du village</h3><p>Déplacez le curseur du bas pour changer la date ou lancez la lecture. Déplacez la ligne verticale pour comparer deux clichés et choisissez les dates en haut de chaque côté. Décochez « Comparer » pour voir une seule image. Glissez vers le haut ou le bas pour parcourir les 2,2 km de vues continues. Les flèches haut et bas déplacent aussi la carte. Les vols aériens de l’IGN et les images satellites SPOT sont deux séries distinctes. Les années sans couverture sont omises et les écarts entre les repères ne sont pas proportionnels au temps.</p>
-    <h3>Relief</h3><p>Glissez le curseur du profil pour avancer rue du Musée. La pente est calculée sur 30 m. Seul le graphique amplifie les hauteurs. La 3D garde la même échelle dans les trois directions.</p>
+    <h3>Relief</h3><p>Choisissez une rue en haut à gauche. Avancez avec le curseur ou la lecture automatique. En 3D, glissez sur le paysage pour regarder autour de vous. Demi-tour inverse la marche et le signe de la pente. La pente est calculée sur 30 m. Seul le graphique amplifie les hauteurs. La 3D garde la même échelle dans les trois directions.</p>
     <h3>Le carnet de la Dame</h3><p>Suivez les traces dorées et résolvez les sept énigmes. Avancez avec le joystick, ZQSD ou les flèches. Glissez pour tourner autour du personnage. Pincez pour zoomer. R recentre, V change la vue et F masque les commandes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
     <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
     <p>Les paysages utilisent les données IGN et cadastrales sous Licence Ouverte 2.0. Les tracés de voirie sont issus d’OpenStreetMap.</p>
@@ -503,18 +504,20 @@ async function startGame(){
     notify('Impossible de lancer le jeu. Actualisez la page.')
   }finally{starting=false}
 }
-async function showProfile(arg){
+async function showProfile(args=[]){
   const id=++navigation
   if(mode==='cad')await switchMode(false)
   stop()
   const prior=camera
   try{
-    const {profile}=await import('./pente.js')
-    const rows=await (await fetch('./data/pente.json')).json()
-    if(id!==navigation||game||mode!=='explore'||modal.open||!rows)return
+    const [{profile},rue,paths]=await Promise.all([
+      import('./pente.js'),fetch('./data/pente.json').then(r=>r.json()),dataset('traces').catch(()=>({}))
+    ])
+    if(id!==navigation||game||mode!=='explore'||modal.open||!rue)return
+    if(!Object.keys(paths).length)notify('Seule la rue du Musée est disponible. Actualisez pour retrouver les autres trajets.')
     stop()
     closeStory()
-    grade=profile($('grade'),rows,arg,Boolean(draw),opts=>{camera=opts;invalidate()},()=>{
+    grade=profile($('grade'),{rue,...paths},args,Boolean(draw),opts=>{camera=opts;invalidate()},()=>{
       grade=null
       camera=prior
       syncAddress()
@@ -524,7 +527,7 @@ async function showProfile(arg){
   }catch(error){console.error(error);notify('Le profil de la rue est indisponible.')}
 }
 function actions(){
-  $('slope').onclick=()=>showProfile()
+  $('slope').onclick=()=>showProfile(sceneKey==='nord'?['duc','720']:sceneKey==='sud'?['amou','480']:sceneKey.startsWith('bareit')?['48']:[])
   $('game').onclick=startGame
   input(canvas)
   input(plan)

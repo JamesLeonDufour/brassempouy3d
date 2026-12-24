@@ -10,6 +10,7 @@ from shapely.geometry import shape
 from shapely.ops import orient
 from shapely.geometry import LineString
 from toitures import toiture
+from voies import strips
 from PIL import Image
 from scipy.ndimage import gaussian_filter, uniform_filter
 
@@ -83,10 +84,12 @@ def lidar(x0,z0,width,height,step):
 
 
 def terrain():
-    center = lidar(-360,-360,721,721,1)
+    root, coords = osm()
+    detail = lidar(-480,-1080,961,2221,1)
+    center = detail[720:1441,120:841]
     axis = lidar(-480,-1080,481,1111,2)
     outer = np.array(dem('commune.bil',30,241)).reshape(241,241)
-    return dict(street=deltas(center[340:677,312:409],50),
+    return dict(strips=strips(root,coords,detail), street=deltas(center[340:677,312:409],50),
                 near=deltas(gaussian_filter(center,1.15)[::4,::4],10),
                 axis=deltas(gaussian_filter(axis,.9)[::3,::3],5),far=deltas(outer,1))
 
@@ -185,11 +188,16 @@ def woods():
     return result
 
 
-def roads():
+def osm():
     root = ET.fromstring(get('osmfull', 'https://api.openstreetmap.org/api/0.6/map',
                              bbox='-0.749,43.602,-0.657,43.669'))
     coords = {n.get('id'): ((float(n.get('lon'))-LON)*DX, (LAT-float(n.get('lat')))*DZ)
               for n in root.iter('node')}
+    return root, coords
+
+
+def roads():
+    root, coords = osm()
     result = []
     for way in root.iter('way'):
         tags = {t.get('k'): t.get('v') for t in way.findall('tag')}

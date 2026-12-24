@@ -1,10 +1,25 @@
+#lookAround{position:absolute;inset:0;cursor:grab;touch-action:none}
+#lookAround:active{cursor:grabbing}
+#trackBox{display:grid;max-width:calc(100% - 113px)}
+#track{display:block;width:100%;border:0;background:transparent;cursor:pointer;padding:0 12px 0 0}
+#foldGrade{margin:0 7px 0 auto}
+#grade.folded #gradePanel{display:block;max-width:520px;padding-block:10px}
+#grade.folded #gradePanel>:not(#gradeStats){display:none}
+#grade.folded #gradeStats span{min-width:0}
 #gradeTop{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:flex-start}
-#gradeTop div,#gradePanel{padding:15px 24px;border-radius:22px;background:var(--paper);box-shadow:var(--shadow)}
-#gradeTop h2,#gradeStats b{font:600 1.7rem/1.1 var(--serif);letter-spacing:-.03em;margin:4px 0 0}
+#trackBox,#gradePanel{padding:15px 24px;border-radius:22px;background:var(--paper);box-shadow:var(--shadow)}
+#track,#gradeStats b{font:600 1.7rem/1.1 var(--serif);letter-spacing:-.03em;margin:4px 0 0}
 #gradeTop small,#gradeStats small{display:block;color:#9e4f30;letter-spacing:.07em;text-transform:uppercase;font-size:.68rem;font-weight:750}
 #gradePin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#c8572e;box-shadow:0 0 0 4px white;width:15px;height:15px}
 #gradePanel{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);width:min(710px,95vw);padding:17px 26px 13px}
 #gradeStats,#streetStops{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#playGrade{background:#ffcf61;width:42px;height:42px;flex-shrink:0;box-shadow:none}
+#playGrade:hover{background:#ffdc91}
+#gradeActions{display:flex;justify-content:center;gap:8px;margin:6px auto}
+#gradeActions button{background:#edf0e7;border-radius:20px;padding:8px 14px;gap:6px;font-size:.81rem}
+#gradeActions button:hover{background:#ffedbb}
+#gradeActions button[aria-pressed=true]{background:var(--pine);color:white}
+#gradeActions svg{width:16px;height:16px}
 #gradeStats b{font-size:1.42rem;display:block;font-variant-numeric:tabular-nums}
 #gradeStats span{min-width:100px}
 #liftGrade{border-radius:26px;height:38px;min-width:106px;background:var(--pine);color:white;font-size:.84rem}
@@ -23,8 +38,11 @@
 @media(max-width:620px),(max-height:590px){
  #gradeTop{top:12px;left:12px;right:12px}
  #gradePanel{padding:12px 15px 9px;bottom:25px;border-radius:17px}
- #gradeTop div{padding:11px 16px;border-radius:16px}
- #gradeTop h2{font-size:1.32rem}
+ #trackBox{padding:11px 10px;border-radius:16px}
+ #track{font-size:clamp(.86rem,4.6vw,1.32rem)}
+ #playGrade{width:34px;height:34px}
+ #playGrade svg{width:19px}
+ #gradeActions button{padding:7px 10px;font-size:.72rem;gap:4px}
  #gradeStats small{font-size:.55rem;letter-spacing:0}
  #gradeStats span{min-width:0}
  #gradeStats b{font-size:1.04rem}
@@ -35,7 +53,43 @@
 }
 @media(max-height:500px){
  #gradePanel{padding:8px 18px 5px}
- #gradeTop div,#gradeSummary,#gradeCredit{display:none}
- #gradeTop{justify-content:flex-end}
+ #gradeSummary,#gradeCredit,#trackArea{display:none}
+ #trackBox{padding:8px 12px}
+ #track{font-size:1.04rem;margin:0}
+ #gradeActions{margin:0 auto}
+ #gradeActions button{padding:4px 12px}
  #graph{height:33px;margin:6px 0 0}
+}
+@media(max-width:365px){
+ #gradePanel{padding:10px 9px 8px}
+ #gradeStats{gap:4px}
+ #gradeStats small{font-size:.51rem}
+ #gradeStats b{font-size:.96rem}
+ #liftGrade{min-width:61px;font-size:.64rem}
+ #gradeActions button{padding:7px 9px;font-size:.67rem}
+ #streetStops button{padding:7px 3px;font-size:.67rem}
+}
+#compareGrade{display:flex;color:#963911;font-size:.74rem;border-radius:20px;margin:2px auto 0;padding:4px 10px}
+#compareGrade:before{content:'';border-top:2px dashed;width:22px}
+#compareGrade[aria-pressed=true],#compareGrade:hover{background:#ffead2}
+@media(max-height:700px){
+ #gradePanel{padding:9px 16px}
+ #gradeActions{margin:2px auto}
+ #gradeSummary{margin:0 auto}
+ #compareGrade{margin:0 auto;font-size:.68rem}
+}
+@media(max-height:500px){
+ #gradePanel{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:8px 12px}
+ #gradeStats,#graph,#streetStops{grid-column:1;grid-row:auto}
+ #gradeActions{grid-column:2;grid-row:1/4;display:grid;gap:4px}
+ #gradeActions button{padding:4px 8px;min-height:26px}
+ #compareGrade{grid-column:1/-1}
+ #graph{margin:4px 0 0;height:26px}
+ #streetStops button{padding:3px}
+ #gradeTop{top:8px}
+}
+@media(max-height:500px) and (max-width:455px){
+ #gradePanel{display:block}
+ #gradeActions{display:flex;margin-top:3px}
+ #compareGrade{display:none}
 }

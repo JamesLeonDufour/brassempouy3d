@@ -66,6 +66,25 @@ La taille des mailles et les différences de surface représentée empêchent de
 
 Pour reproduire les contrôles, exécuter `python scripts/profil.py --comparer` après la [préparation des données](README.md#reproduire-et-actualiser-les-données). Le script affiche les trois séries externes et écrit les [161 points du profil](dist/data/pente.json). Ces contrôles ne nécessitent aucune connexion lors de la visite.
 
+### Autres rues et chemins
+
+Ces six tronçons complètent les 320 m de la rue du Musée. Les liens ouvrent le profil au milieu de la fenêtre de 30 m où la pente absolue est la plus grande. Les distances concernent les extraits retenus dans la maquette. La route des Grottes s’arrête ici avant le site archéologique.
+
+| Profil orienté depuis le bourg | Longueur | Altitude au départ | Altitude à la fin | Pente sur 30 m au repère | Écart maximal entre modèles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Routes du Duc et de Gaujacq](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/duc/703) | 992 m | 124,86 m | 98,46 m | −11,1 % | 2,55 m |
+| [Rue du Musée sud et route d’Amou](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/amou/609) | 860 m | 120,02 m | 83,04 m | −6,0 % | 1,01 m |
+| [Chemin des Camines](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/camines/117) | 420 m | 123,95 m | 87,03 m | −18,8 % | 2,10 m |
+| [Chemin de Labache](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/labache/69) | 520 m | 123,95 m | 77,35 m | −18,5 % | 5,81 m |
+| [Chemin de Labat](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/labat/61) | 124 m | 117,73 m | 104,93 m | −19,4 % | 4,56 m |
+| [Route des Grottes](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/grottes/155) | 360 m | 121,97 m | 98,21 m | −12,7 % | 4,55 m |
+
+Les références des voies, leur sens et les raccords figurent dans [voies.py](scripts/voies.py). Les tracés proviennent des [contributeurs d’OpenStreetMap](https://www.openstreetmap.org/copyright) sous ODbL 1.0. Les altitudes proviennent du [service altimétrique IGN](https://data.geopf.fr/altimetrie/api/index.html) sous Licence Ouverte 2.0. Le fichier [traces.bin](dist/data/traces.bin) contient 1 644 points LiDAR HD à intervalles de 2 m et 169 contrôles RGE ALTI® à intervalles de 20 m. Les pointillés relient les contrôles disponibles. Les écarts comparent les deux modèles aux mêmes positions.
+
+Au [repère 80 m du chemin de Labache](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/labache/80), le [LiDAR HD](https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_lidar_hd_mnt_mono_wld&lon=-0.69405438&lat=43.63504622) donne 113,49 m et le [RGE ALTI®](https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_rge_alti_wld&lon=-0.69405438&lat=43.63504622) donne 119,30 m. Sur un talus, le décalage entre l’axe cartographié et la chaussée peut également influer sur les pentes calculées. La cause exacte des écarts reste à établir par un relevé de terrain.
+
+Le terrain à pas de 1 m le long des nouveaux itinéraires réduit l’écart absolu moyen entre les altitudes de la scène et ces 1 644 points LiDAR de 12,56 à 2,08 cm. Cette comparaison porte sur les mêmes grilles avec et sans les bandes détaillées. Elle indique la qualité de représentation du modèle IGN et ne mesure pas son exactitude sur place.
+
 ## Comparateur Évolution
 
 Les 22 vues datées sont chacune constituées de trois extraits bruts du [service WMS de la Géoplateforme](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) consulté le 24 décembre 2026. Elles sont fournies sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le comparateur superpose les fichiers côté navigateur. Les couvertures SPOT sont des mosaïques satellites annuelles. Les vues de l’IGN, dont les deux plus anciennes en noir et blanc, sont des photographies prises par avion.

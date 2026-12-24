@@ -45,7 +45,13 @@ export function gameCamera(root,obstacles,alt,on,refresh,request,reduced){
   const mark=()=>root.querySelectorAll('[data-camera]').forEach((btn,i)=>{
     btn.setAttribute('aria-pressed',String(i===preset))
   })
+  let tracking=false
+  function follow(){tracking=true}
+  function align(angle,dt){
+    if(tracking&&!transition)yaw=wrap(yaw+wrap(angle-yaw)*(1-Math.exp(-dt*4.2)))
+  }
   function manual(a,b,zoom=1){
+    if(a)tracking=false
     transition=null
     yaw=wrap(yaw+a)
     pitch=clamp(pitch+b,-.085,1.42)
@@ -135,5 +141,5 @@ export function gameCamera(root,obstacles,alt,on,refresh,request,reduced){
     return true
   }
   mark()
-  return {view,advance,choose,key,reset,get yaw(){return yaw},get active(){return Boolean(transition)||settling}}
+  return {view,advance,choose,key,reset,follow,align,get yaw(){return yaw},get active(){return Boolean(transition)||settling}}
 }

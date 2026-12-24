@@ -55,7 +55,8 @@ export function adventure(root,data,alt,webgl,view,exit,light=0){
       </div>
       ${tool('sceneOnly','lens','Masquer les commandes (F)')}`:''}
     <div id="mission"><button id="book" aria-label="Ouvrir le carnet"><img src="./embleme.svg" alt=""></button>
-      <div><small id="counter"></small><strong id="destination"></strong><div id="progress"></div></div></div>
+      <div><small id="counter"></small><strong id="destination"></strong><div id="progress"></div></div>
+      <span id="altimeter"></span></div>
     <button id="leave" class="round" aria-label="Quitter le jeu" title="Quitter le jeu">${icon('close')}</button>
     <button id="radar" title="Changer l’échelle du plan" aria-label="Changer l’échelle du plan"><canvas width="300" height="300"></canvas><span>N</span></button>
     <div id="marker"></div><div id="player"></div>
@@ -242,6 +243,10 @@ export function adventure(root,data,alt,webgl,view,exit,light=0){
       btn.innerHTML=icon(near?'pin':auto?'pause':'play')+label
     }
     get('remain').textContent=near?'À portée · E':Math.round(d)+' m à vol d’oiseau'
+    const level=alt(...pos),gain=alt(...goal)-level
+    const text='Sol '+(124+level).toFixed(1).replace('.',',')+' m'+(near||Math.abs(gain)<.5?'':
+      ' · Objectif '+(gain>0?'+':'−')+Math.round(Math.abs(gain))+' m')
+    if(get('altimeter').textContent!==text)get('altimeter').textContent=text
     radar()
   }
   function request(){
@@ -255,6 +260,7 @@ export function adventure(root,data,alt,webgl,view,exit,light=0){
     // Reprendre sur le tronçon le plus proche si on s’est éloigné à pied.
     pos=n.point
     auto=n.index
+    orbit?.follow()
     if(reduced){pos=goal.slice();camera();status();solve();return}
     status()
     request()
@@ -285,12 +291,16 @@ export function adventure(root,data,alt,webgl,view,exit,light=0){
       else last=0
       return
     }
-    const ratio=auto?Math.min(1,speed/(len||1)):speed/Math.max(1,len)
+    // Le pas raccourcit en montée et dans les fortes descentes.
+    const grade=len?alt(pos[0]+dx/len,pos[1]+dz/len)-alt(...pos):0
+    const stride=speed/(1+Math.min(.8,Math.max(0,1.7*grade,-grade-.12)))
+    const ratio=auto?Math.min(1,stride/(len||1)):stride/Math.max(1,len)
     const previous=pos
     if(len){
       const turn=Math.atan2(dx,-dz)-yaw
       yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(reduced?1:1-Math.exp(-dt*21))
     }
+    if(auto)orbit?.align(-yaw,dt)
     if(auto)pos=[pos[0]+ratio*dx,pos[1]+ratio*dz]
     else for(const i of [0,1]){
       const next=pos.slice()
