@@ -1,0 +1,184 @@
+// Repère métrique local. X est dirigé vers l'est et Z vers le sud.
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+export function random(seed) {
+  return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
+}
+export async function dataset(name) {
+  const res = await fetch('./data/' + name + '.bin')
+  if (!res.ok) throw Error('Données absentes : ' + name)
+  const stream = res.body.pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream).json()
+}
+
+export function relief({near,far}) {
+  function sample(grid, width, x, z) {
+    const u = clamp(x+(width-1)/2,0,width-1.001), v = clamp(z+(width-1)/2,0,width-1.001)
+    const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*width+i
+    return ((1-b)*((1-a)*grid[k]+a*grid[k+1])+b*((1-a)*grid[k+width]+a*grid[k+width+1]))*.2-124
+  }
+  return (x,z) => {
+    const t = clamp((Math.max(Math.abs(x),Math.abs(z))-288)/64,0,1)
+    if (t===1) return sample(far,241,x/30,z/30)
+    return (1-t)*sample(near,181,x/4,z/4)+t*sample(far,241,x/30,z/30)
+  }
+}
+
+export function path(ctx, coords, scale=1) {
+  for (let i=0; i<coords.length; i+=2) {
+    if (!i) ctx.moveTo(coords[i]*scale,coords[i+1]*scale)
+    else ctx.lineTo(coords[i]*scale,coords[i+1]*scale)
+  }
+}
+export const streetWidths = {secondary:6.8,tertiary:5.2,unclassified:4,residential:4.7,track:2.6,
+  service:3.1,path:1.55,footway:1.55,steps:1.7,stream:2.5,secondary_link:5}
+export function paintRoads(ctx, roads) {
+  ctx.lineJoin = ctx.lineCap = 'round'
+  for (let edge of [true,false]) for (const [k,p] of roads) {
+    ctx.beginPath()
+    path(ctx,p,.1)
+    if (k==='water'||k==='parking') {
+      ctx.fillStyle = k==='water'?'#78b6ae':'#d7c8ac'
+      ctx.fill()
+      continue
+    }
+    const w=streetWidths[k]||2
+    ctx.lineWidth=w+(edge?(w>=4?2.45:.73):0)
+    ctx.strokeStyle = k==='stream'?'#81b5a2':edge?(w>=4?'#ede0c7':'#bdad82'):w>=4?'#c3b9a7':'#e7d4a9'
+    ctx.stroke()
+  }
+}
+
+function patch(ctx,c,...points) {
+  ctx.beginPath()
+  path(ctx,points)
+  ctx.fillStyle=c
+  ctx.fill()
+}
+export function paintLand(ctx, {fields,woods,roads}, detail) {
+  const rand = random(40128)
+  ctx.fillStyle='#a5bd6f'
+  ctx.fillRect(-3700,-3700,7400,7400)
+  const palette=['#a2bd65','#b6cb77','#afc974','#cfc26c','#e5bf74','#aac678','#92ae5c','#b1c56a','#83a462','#d0cb75','#9db972','#aac96e']
+  for (const field of fields) {
+    const fill=palette[Math.floor(rand()*palette.length)]
+    const stripe=rand(), angle=rand()-.5
+    if (detail && (Math.abs(field[0])>700||Math.abs(field[1])>700)) continue
+    ctx.beginPath()
+    path(ctx,field)
+    ctx.closePath()
+    ctx.fillStyle=fill
+    ctx.fill()
+    ctx.strokeStyle='#7d9d514d'
+    ctx.lineWidth=1.2
+    ctx.stroke()
+    if (detail && stripe>.55) {
+      ctx.save()
+      ctx.clip()
+      ctx.translate(field[0],field[1])
+      ctx.rotate(angle*2.7)
+      ctx.fillStyle='#f9efab36'
+      for (let i=-220;i<220;i+=3.8) ctx.fillRect(i,-220,1,440)
+      ctx.restore()
+    }
+  }
+  for (const rings of woods) {
+    ctx.beginPath()
+    for (const p of rings) path(ctx,p)
+    ctx.fillStyle='#688e49'
+    ctx.fill('evenodd')
+  }
+  // Places minérales, parvis et jardins autour des édifices.
+  patch(ctx,'#e2d1af',-25,-11,-7,-13,15,-11,19,32,28,40,25,69,-41,49,-49,17,-29,14)
+  patch(ctx,'#b4ca77',-12,-10,11,-14,16,10,-10,14)
+  patch(ctx,'#dac291',-9,24,17,14,32,42,37,69,-2,56)
+  patch(ctx,'#e9d8b8',-26,-11,-12,-11,-9,16,-22,13)
+  patch(ctx,'#ddc799',-23,37,6,36,14,57,-19,54)
+  patch(ctx,'#b4c66e',-41,15,-24,14,-24,27,-44,31)
+  paintRoads(ctx,roads)
+}
+
+export function groundTextures(data) {
+  const rand = random(10423)
+  const layers=[]
+  const trees=[]
+  for (const span of [7200,640]) {
+    const detail = span===640
+    const canvas = document.createElement('canvas')
+    const dim = canvas.width = canvas.height = 2048
+    const ctx = canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+    const s = dim/span
+    ctx.setTransform(s,0,0,s,dim/2,dim/2)
+    paintLand(ctx,data,detail)
+    for (const [, , , poly] of data.buildings) {
+      ctx.beginPath()
+      path(ctx,poly,.1)
+      ctx.closePath()
+      ctx.fillStyle='#cbb897'
+      ctx.strokeStyle='#d5c19d'
+      ctx.lineWidth=2.1
+      ctx.stroke()
+      ctx.fill()
+    }
+    const bitmap = ctx.getImageData(0,0,dim,dim).data
+    function land(x,z) {
+      const px=Math.floor(x*s+dim/2), pz=Math.floor(z*s+dim/2)
+      if (px<0||pz<0||px>=dim||pz>=dim) return 0
+      const k=(pz*dim+px)*4, r=bitmap[k], g=bitmap[k+1]
+      return r===104&&g===142 ? 2 : (g>r+6 && bitmap[k+2]<150?1:0)
+    }
+    function tree(x,z,size,kind) {
+      if (detail || Math.max(Math.abs(x),Math.abs(z))>315)
+        trees.push([x,z,size,kind])
+      ctx.fillStyle='#284a2a3d'
+      ctx.beginPath()
+      ctx.ellipse(x+.22*size,z-.24*size,size*.53,size*.43,0,0,7)
+      ctx.fill()
+    }
+    const step = detail?6.7:23
+    for (let i=-span/2+step;i<span/2;i+=step) for (let j=-span/2+step;j<span/2;j+=step) {
+      const x=i+(rand()-.5)*step,z=j+(rand()-.5)*step
+      const type=land(x,z)
+      if (type===2 && ((x+1932)**2+(z-550)**2>420))
+        tree(x,z,detail?7+rand()*6:11+rand()*7,0)
+      else if (detail && type && rand()<(Math.abs(x)<95?.185:.054)
+           && land(x+2,z)&&land(x-2,z)&&land(x,z+2)&&land(x,z-2))
+        tree(x,z,3+rand()*6,rand()<.16?1:0)
+    }
+    if (detail) {
+      // Un alignement de cyprès et des arbres de place, purement évocateurs.
+      for (const [x,z,h,k] of [[-12,7,10,1],[-4,10,6,0],[6,9,7,0],[13,3,8,1],[-30,20,7,0],
+        [-42,22,10,0],[26,33,8,0],[21,38,7,0],[-12,43,6,0],[-27,48,8,1],[26,74,7,1],
+        [40,35,10,1],[44,64,7,0],[47,50,5,0],[44,24,7,0],[-20,79,10,1],[-40,-10,9,0],[-60,4,8,1],[-32,80,7,0],[-51,62,7,1],[-22,70,6,0],[24,-25,7,0],[12,-12,6,1],[9,6,6,1],[15,11,7,0],[20,5,7,0],[50,29,6,0],[45,32,8,0],[75,46,7,0],[73,50,6,0],[79,57,9,0],[75,63,7,1],[39,20,7,0]]) tree(x,z,h,k)
+      // Petites haies le long des parcelles non bâties.
+      for (const p of data.fields) {
+        if(Math.abs(p[0])>210||Math.abs(p[1])>210)continue
+        for(let i=2;i<p.length;i+=2){
+          const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=Math.hypot(dx,dz)
+          if(len<12||rand()>.42)continue
+          for(let a=1;a<len;a+=2.15){
+            const x=p[i-2]+a*dx/len,z=p[i-1]+a*dz/len
+            if (land(x,z)===1)tree(x,z,rand()*1.9+2.6,0)
+          }
+        }
+      }
+      for(let i=0;i<9100;i++) {
+        const x=rand()*560-280,z=rand()*560-280
+        if(land(x,z)!==1) continue
+        ctx.fillStyle=rand()<.4?'#fff3b05e':'#54713329'
+        ctx.fillRect(x,z,.3+rand()*1.7,.3+rand()*.45)
+      }
+      for(const [,, ,p] of data.buildings) {
+        ctx.beginPath()
+        path(ctx,p,.1)
+        ctx.closePath()
+        ctx.strokeStyle='#59452328'
+        for (const width of [3.8,2,1]) {
+          ctx.lineWidth=width
+          ctx.stroke()
+        }
+      }
+    }
+    layers.push(canvas)
+  }
+  return {layers,trees}
+}

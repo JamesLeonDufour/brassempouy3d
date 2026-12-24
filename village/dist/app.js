@@ -1,0 +1,374 @@
+import {places,tour,photos,icon,credit,sources,link} from './contenu.js'
+import {dataset,relief,clamp} from './terrain.js'
+import {renderer,projection} from './rendu.js'
+import {planViewer} from './plan.js'
+
+const $=id=>document.getElementById(id)
+const canvas=$('village'),plan=$('plan'),modal=$('dialog')
+const mobile=()=>innerWidth<=740&&innerHeight>innerWidth
+const lessMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const closeButton='<button class="round close" aria-label="Fermer">'+icon('close')+'</button>'
+document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
+const startData=Promise.all([dataset('village'),dataset('osm')])
+let draw,alt,map,light=0,current=0,mode='explore',tourIndex=-1,noticeTimer
+let animation,raf,projectionNow,story=null
+const buttons=[],pins=[]
+function notify(text){
+  $('notice').textContent=text
+  $('notice').hidden=false
+  clearTimeout(noticeTimer)
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,2400)
+}
+function preset(index){
+  const [x,z,yaw,pitch,d,lift=3]=places[index].view
+  const factor=mobile()?(index===0?1.56:1.22):1
+  return {x,z,yaw,pitch,lift,d:d*factor}
+}
+let camera=preset(0)
+function placePins(view,w,h) {
+  const occupied=[]
+  for(const [el,i] of pins){
+    const [x,z,height]=places[i].anchor
+    const [X,Y,depth]=view.project(x,alt(x,z)+height,z)
+    const half=el.offsetWidth/2
+    const keyNear=(story===i||camera.d<130)&&current===i&&i!==4
+    const hidden=depth<12||camera.d>920||keyNear||X<half+6||X>w-half-6||
+      Y<(mobile()?181:134)||Y>h-(mobile()?115:96)||
+      (X>w-half-90&&Math.abs(Y-h/2)<185)||
+      occupied.some(([a,b,r])=>Math.abs(X-a)<half+r+10&&Math.abs(Y-b)<66)
+    el.style.visibility=hidden?'hidden':'visible'
+    if(hidden) continue
+    occupied.push([X,Y,half])
+    el.style.left=X+'px'
+    el.style.top=Y+'px'
+  }
+}
+function drawScale(ppm){
+  const size=[1,2,5,10,20,50,100,200,500,1000,2000].filter(d=>d*ppm<=110).at(-1)||1
+  $('scale').firstElementChild.textContent=size>=1000?size/1000+' km':size+' m'
+  $('scale').lastElementChild.style.width=Math.max(15,size*ppm)+'px'
+}
+function render(){
+  raf=null
+  if(!map) return
+  const onPlan=mode==='cad'||!draw
+  canvas.hidden=onPlan
+  plan.hidden=!onPlan
+  const {clientWidth:w,clientHeight:h}=onPlan?plan:canvas
+  const dpr=Math.min(devicePixelRatio,1.6,Math.sqrt(2950000/(w*h)))
+  if(onPlan){
+    const view=map.draw(camera,w,h,dpr,mode==='cad')
+    drawScale(view.focal/camera.d)
+    if(mode!=='cad')placePins(view,w,h)
+    projectionNow=view
+    return
+  }
+  projectionNow=projection(camera,alt,w,h)
+  draw(projectionNow,light,w,h,dpr)
+  placePins(projectionNow,w,h)
+  $('needle').setAttribute('transform','rotate('+(camera.yaw*180/Math.PI)+' 25 25)')
+  drawScale(projectionNow.focal/camera.d)
+}
+function invalidate(){if(!raf)raf=requestAnimationFrame(render)}
+function stop(){
+  cancelAnimationFrame(animation)
+  animation=null
+}
+function fly(to,ms=850) {
+  stop()
+  const src={...camera}
+  const dist=Math.hypot(src.x-to.x,src.z-to.z)
+  to.yaw=src.yaw+Math.atan2(Math.sin(to.yaw-src.yaw),Math.cos(to.yaw-src.yaw))
+  if(lessMotion.matches||!ms){camera=to;invalidate();return}
+  let first
+  function frame(t){
+    first??=t
+    const a=clamp((t-first)/ms,0,1)
+    const f=a*a*(3-2*a)
+    for (const k in src) camera[k]=src[k]+(to[k]-src[k])*f
+    if(dist>100)camera.d+=dist*.54*Math.sin(f*Math.PI)
+    render()
+    if(a<1)animation=requestAnimationFrame(frame)
+  }
+  animation=requestAnimationFrame(frame)
+}
+function highlight(index) {
+  current=index
+  buttons.forEach(([b,n])=>{
+    b.classList.toggle('active',n===index)
+    b.setAttribute('aria-pressed',String(n===index))
+    if(n===index&&mobile())b.scrollIntoView({block:'nearest',inline:'center',behavior:lessMotion.matches?'instant':'smooth'})
+  })
+}
+function go(index,ms) {
+  if(mode==='cad')switchMode(false)
+  const to=preset(index)
+  highlight(index)
+  fly(to,ms??(Math.abs(to.x-camera.x)>900?1850:880))
+}
+function closeStory() {
+  $('story').hidden=true
+  document.body.classList.remove('reading')
+  story=null
+  tourIndex=-1
+  invalidate()
+}
+function showPlace(index,step=-1) {
+  if(mode==='cad') switchMode(false)
+  story=index
+  tourIndex=step
+  const p=places[index],s=$('story'),photo=photos[p.image]
+  document.body.classList.add('reading')
+  s.hidden=false
+  const controls=step<0?'':`<div class="paging"><button id="prev" ${step===0?'hidden':''}>Précédent</button><span>${step+1} / ${tour.length}</span><button class="secondary" id="next">${step===tour.length-1?'Terminer':'Suivant'}</button></div>`
+  s.innerHTML=closeButton+`<button style="width:100%" id="storyCover" aria-label="Agrandir la photographie"><img class="story-img" src="./assets/${photo[0]}" alt="${photo[1]}"></button>
+    <div class="panel-body"><div class="eyebrow">${p.label}</div><h2>${p.name||p.title}</h2><p>${p.text}</p>
+    <button class="primary" id="toGallery">${icon('gallery')}${index===2?'Visiter le musée':'Voir les archives'}</button>${controls}</div>`
+  s.querySelector('.close').onclick=closeStory
+  $('toGallery').onclick=$('storyCover').onclick=()=>openGallery(p.image)
+  if(step>=0){
+    $('prev').onclick=()=>showPlace(tour[step-1],step-1)
+    $('next').onclick=()=>step===tour.length-1?(closeStory(),go(0)):showPlace(tour[step+1],step+1)
+  }
+  s.scrollTop=0
+  go(index)
+}
+function buildControls(){
+  for(const i of [1,2,5,3,4]){
+    const p=places[i],b=document.createElement('button')
+    b.className='pin'
+    b.dataset.place=i
+    b.innerHTML=icon(p.icon)+p.name
+    b.onclick=()=>showPlace(i)
+    $('pins').append(b)
+    pins.push([b,i])
+  }
+  for(const i of [0,1,2,3,4]){
+    const b=document.createElement('button')
+    b.className='view'
+    b.innerHTML='<canvas width="266" height="174"></canvas><span>'+places[i].title+'</span>'
+    b.onclick=()=>{closeStory();go(i)}
+    $('views').append(b)
+    buttons.push([b,i])
+  }
+  highlight(0)
+}
+function previews(){
+  for(const [b,i] of buttons){
+    const target=b.querySelector('canvas'),ctx=target.getContext('2d')
+    const [x,z,yaw,pitch,d]=places[i].view
+    const cam={x,z,yaw,pitch,d}
+    if(i===1){cam.d=103;cam.x=-16;cam.pitch=.57;cam.z=-6;cam.lift=13}
+    if(draw)draw(projection(cam,alt,266,174),0,266,174,1)
+    else map.draw(cam,266,174,1,false)
+    ctx.drawImage(draw?canvas:plan,0,0)
+  }
+}
+function selectNav(id) {
+  for(const b of document.querySelectorAll('nav button')){
+    b.classList.toggle('selected',b.id===id)
+    b.setAttribute('aria-pressed',String(b.id===id))
+  }
+}
+function displayDialog(html,cls){
+  modal.className=cls
+  modal.innerHTML=closeButton+html
+  modal.querySelector('.close').onclick=()=>modal.close()
+  if(!modal.open)modal.showModal()
+  modal.scrollTop=0
+}
+modal.addEventListener('click',e=>{
+  if(e.target!==modal)return
+  const r=modal.getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()
+})
+modal.onclose=()=>selectNav(mode)
+let photoIndex=0
+function openGallery(n=0) {
+  selectNav('museum')
+  photoIndex=(n+photos.length)%photos.length
+  const photo=photos[photoIndex], [file,title,date,desc]=photo
+  const compare=photoIndex===3
+  const art=`<img alt="${title}" src="./assets/${file}">`
+  const slider=compare?`<img id="after" alt="Photographie aérienne récente" src="./data/actuel.jpg" style="clip-path:inset(0 0 0 50%)"><b>1950–1965</b><b>Aujourd’hui</b><i></i><input aria-label="Part de la photographie ancienne" type="range" min="0" max="100" value="50">`:''
+  const thumbs=photos.map(([src,t],i)=>`<button title="${t}" aria-label="${t}" class="${photoIndex===i?'active':''}"><img loading="lazy" src="./assets/${src}" alt=""></button>`).join('')
+  displayDialog(`<div class="gallery-head"><h2>Le musée</h2><span>Archives et collections</span></div>
+    <div class="gallery-body"><div class="art ${compare?'compare':''}">${art}${slider}</div>
+    <article><span class="eyebrow">${date}</span><h2>${title}</h2><p>${desc}</p><small>${credit(photo)}</small>
+    <div class="paging"><button class="secondary" id="previousPhoto">Précédent</button><span>${photoIndex+1} / ${photos.length}</span><button id="nextPhoto" class="primary">Suivant</button></div></article></div>
+    <div class="thumbs">${thumbs}</div>`,'gallery')
+  if(compare)modal.querySelector('input').oninput=e=>{
+    modal.querySelector('.art i').style.left=e.target.value+'%'
+    $('after').style.clipPath='inset(0 0 0 '+e.target.value+'%)'
+  }
+  modal.querySelectorAll('.thumbs button').forEach((el,i)=>el.onclick=()=>openGallery(i))
+  const active=modal.querySelector('.thumbs .active')
+  active.parentElement.scrollLeft=active.offsetLeft-active.parentElement.clientWidth/2+40
+  $('previousPhoto').onclick=()=>openGallery(photoIndex-1)
+  $('nextPhoto').onclick=()=>openGallery(photoIndex+1)
+}
+function help(sourcesOnly=false){
+  const intro=`<h2>Explorer le village</h2><p>Choisissez une vue en bas de l’écran ou touchez un repère pour découvrir le lieu.</p>
+    <ul><li>Faites glisser pour vous déplacer.</li><li>Tournez et inclinez avec le clic droit ou avec Maj et le clic gauche. Sur mobile, pivotez à deux doigts.</li><li>Zoomez avec la molette, les boutons ou deux doigts.</li>
+    <li>Les touches directionnelles déplacent la vue. Avec Maj, elles orientent la caméra. La touche Début recentre la vue.</li>
+    <li>Le soleil change la lumière. La boussole rétablit le nord.</li></ul>`
+  displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
+    <h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Cette représentation ne vaut pas bornage.</p>
+    <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
+    <p>Les paysages utilisent les données IGN et cadastrales sous Licence Ouverte 2.0. Les tracés de voirie sont issus d’OpenStreetMap.</p>
+    <h3>Photographies</h3><ul>${photos.map(p=>'<li>'+p[1]+' · '+credit(p)+'</li>').join('')}</ul>
+    <p>Typographies DM Sans et Fraunces sous licence SIL OFL.</p>`,'info')
+}
+async function switchMode(cad){
+  closeStory()
+  mode=cad?'cad':'explore'
+  stop()
+  document.body.classList.toggle('cadastre',cad)
+  selectNav(mode)
+  $('parcel').hidden=!cad
+  if(cad){
+    try{
+      await map.open()
+      if(mode!=='cad')return
+      if(camera.d<130)camera.d=165
+    }catch{notify('Impossible de charger le cadastre.');switchMode(false);return}
+  }
+  invalidate()
+}
+function zoom(factor){
+  stop()
+  camera.d=clamp(camera.d*factor,mode==='cad'?28:38,mode==='cad'?11700:4400)
+  invalidate()
+}
+function pan(dx,dy){
+  const yaw=mode==='cad'||!draw?0:camera.yaw
+  const scale=camera.d/(projectionNow?.focal||800)
+  const side=dx*scale,fwd=dy*scale/(mode==='cad'||!draw?1:Math.sin(camera.pitch))
+  camera.x=clamp(camera.x-side*Math.cos(yaw)-fwd*Math.sin(yaw),-3100,2200)
+  camera.z=clamp(camera.z+side*Math.sin(yaw)-fwd*Math.cos(yaw),-2800,2800)
+  invalidate()
+}
+function rotate(a,b) {
+  if(mode==='cad'||!draw)return
+  camera.yaw+=a
+  camera.pitch=clamp(camera.pitch+b,.23,1.555)
+  invalidate()
+}
+function input(el) {
+  const pointers=new Map()
+  let moved=0
+  el.oncontextmenu=e=>e.preventDefault()
+  el.onpointerdown=e=>{
+    stop()
+    moved=0
+    pointers.set(e.pointerId,[e.clientX,e.clientY])
+    el.setPointerCapture(e.pointerId)
+  }
+  el.onpointermove=e=>{
+    const p=pointers.get(e.pointerId)
+    if(!p)return
+    const dx=e.clientX-p[0],dy=e.clientY-p[1]
+    moved+=Math.abs(dx)+Math.abs(dy)
+    if(pointers.size===2){
+      const other=Array.from(pointers.values()).find(q=>q!==p)
+      const x=p[0]-other[0],y=p[1]-other[1]
+      zoom(Math.hypot(x,y)/Math.max(1,Math.hypot(x+dx,y+dy)))
+      rotate(Math.atan2(y+dy,x+dx)-Math.atan2(y,x),dy*.003)
+      moved=50
+    }else if(e.buttons===2||e.shiftKey) rotate(dx*.007,dy*.005)
+    else pan(dx,dy)
+    pointers.set(e.pointerId,[e.clientX,e.clientY])
+  }
+  el.onpointerup=e=>{
+    pointers.delete(e.pointerId)
+    if(!pointers.size&&moved<5&&mode==='cad')map.pick(e.clientX,e.clientY)
+  }
+  el.onpointercancel=e=>pointers.delete(e.pointerId)
+  el.onwheel=e=>{
+    e.preventDefault()
+    const old=camera.d
+    zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===1?.035:.00135),-.45,.45)))
+    if(mode==='cad')pan((e.clientX-el.clientWidth/2)*(1-old/camera.d),(e.clientY-el.clientHeight/2)*(1-old/camera.d))
+  }
+}
+function reset(){
+  if(mode==='cad'){stop();camera=preset(0);invalidate()}
+  else {closeStory();go(0)}
+}
+function actions(){
+  input(canvas)
+  input(plan)
+  $('tour').onclick=()=>showPlace(tour[0],0)
+  $('brand').onclick=$('explore').onclick=()=>{closeStory();go(0)}
+  $('museum').onclick=()=>openGallery()
+  $('cad').onclick=()=>switchMode(true)
+  $('reset').onclick=reset
+  $('plus').onclick=()=>zoom(.75)
+  $('minus').onclick=()=>zoom(4/3)
+  $('compass').onclick=()=>fly({...camera,yaw:0},560)
+  $('help').onclick=()=>help()
+  $('sources').onclick=()=>help(true)
+  $('light').onclick=()=>{
+    light=(light+1)%3
+    $('light').innerHTML=icon(['sun','sunset','moon'][light])
+    notify(['Plein jour','Soleil couchant','Nuit'][light])
+    invalidate()
+  }
+  if(!document.fullscreenEnabled)$('expand').hidden=true
+  $('expand').onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()}
+    catch{notify('Le plein écran est indisponible dans ce navigateur.')}
+  }
+  document.onfullscreenchange=()=>{
+    $('expand').innerHTML=icon(document.fullscreenElement?'shrink':'expand')
+    $('expand').title=document.fullscreenElement?'Quitter le plein écran':'Plein écran'
+    $('expand').setAttribute('aria-label',$('expand').title)
+  }
+  addEventListener('resize',invalidate)
+  addEventListener('keydown',e=>{
+    if(e.target.matches('input,select,textarea')||e.ctrlKey||e.altKey||e.metaKey)return
+    if(modal.open) {
+      if(modal.classList.contains('gallery')&&['ArrowLeft','ArrowRight'].includes(e.key))
+        openGallery(photoIndex+(e.key==='ArrowLeft'?-1:1))
+      return
+    }
+    const keys=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp']
+    const index=keys.indexOf(e.key)
+    if(index>=0){
+      stop()
+      e.preventDefault()
+      const a=index*Math.PI/2
+      if(e.shiftKey)rotate(Math.cos(a)*.12,Math.sin(a)*.075)
+      else pan(-Math.cos(a)*43,-Math.sin(a)*43)
+    }
+    if(e.key==='Home')reset()
+    if(e.key==='+'||e.key==='=')zoom(.8)
+    if(e.key==='-')zoom(1.25)
+    if(e.key==='Escape')mode==='cad'?switchMode(false):closeStory()
+  })
+}
+async function init(){
+  const [data,roads]=await startData
+  data.roads=roads
+  alt=relief(data)
+  map=planViewer(plan,$('parcel'),data,opts=>{stop();Object.assign(camera,opts);invalidate()},()=>switchMode(false))
+  try{draw=renderer(canvas,data,alt)}catch(error){console.error(error)}
+  if(!draw){
+    $('explore').lastChild.textContent='Village'
+    $('compass').hidden=$('light').hidden=true
+    notify('WebGL indisponible. Le plan interactif reste accessible.')
+  }
+  buildControls()
+  actions()
+  selectNav('explore')
+  previews()
+  render()
+  $('loading').hidden=true
+  document.fonts.ready.then(invalidate)
+}
+init().catch(error=>{
+  console.error(error)
+  $('loading').lastElementChild.textContent='Chargement interrompu. Vérifiez la connexion et actualisez la page.'
+})
+

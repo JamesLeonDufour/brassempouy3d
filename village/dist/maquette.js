@@ -1,0 +1,415 @@
+import {random,clamp} from './terrain.js'
+
+const {cos,sin,PI,hypot,abs,min,max}=Math
+const TAU=2*PI
+const palettes={
+  walls:[0xffefd0,0xfff6df,0xeccca1,0xf4dfb9,0xffebc8,0xfcebd1,0xf0c8a4,0xfff0d4],
+  tiles:[0xc6613a,0xd97545,0xc65432,0xda6032,0xbd7753,0xba4c2b,0x964934,0xd76942],
+  shutters:[0x537977,0x53716a,0x696b53,0x8c4033,0x547481,0x8e5137],
+  leaves:[0x68934c,0x83a748,0x548148,0x89a64c,0x608f49,0x98ac42,0x63914a,0x39734b,0x95b252,0x628a3f]
+}
+function parse(p) {
+  const ring=[]
+  for(let i=0;i<p.length;i+=2) ring.push([p[i]*.1,p[i+1]*.1])
+  return ring
+}
+function clip(pts,fn) {
+  const res=[]
+  let prev=pts.at(-1),d=fn(prev)
+  for(const p of pts){
+    const t=fn(p)
+    if((d>=0)!==(t>=0)) res.push(prev.map((x,k)=>x+(p[k]-x)*d/(d-t)))
+    if(t>=0)res.push(p)
+    d=t
+    prev=p
+  }
+  return res
+}
+// Positions et couleur pré-éclairée dans un unique tampon intercalé de 16 octets par sommet.
+export function makeVillage(data,alt,trees) {
+  const rand=random(81267),pick=list=>list[Math.floor(rand()*list.length)]
+  let buffer=new ArrayBuffer(16*262144),f=new Float32Array(buffer),u=new Uint8ClampedArray(buffer)
+  let offset=0
+  function vertex(p,r,g,b,kind) {
+    if(offset+4>f.length) {
+      buffer=new ArrayBuffer(buffer.byteLength*2)
+      const temp=new Uint8ClampedArray(buffer)
+      temp.set(u)
+      u=temp
+      f=new Float32Array(buffer)
+    }
+    f[offset++]=p[0]
+    f[offset++]=p[1]
+    f[offset++]=p[2]
+    const j=offset++*4
+    u[j]=r
+    u[j+1]=g
+    u[j+2]=b
+    u[j+3]=kind
+  }
+  function face(p,col,kind=1,shade=1,top=false) {
+    if(p.length<3)return
+    const [a,b,c]=p
+    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],i=c[0]-a[0],j=c[1]-a[1],k=c[2]-a[2]
+    const nx=y*k-z*j,ny=z*i-x*k,nz=x*j-y*i
+    const len=hypot(nx,ny,nz)||1
+    const orient=top&&ny<0?-1:1
+    const sun=clamp((-.42*nx+.74*ny+.53*nz)*orient/len,0,1)
+    const sky=max(ny*orient/len,0)
+    const l=kind===0?(.88+sun*.16):(.69+sun*.42+.075*sky)
+    const r=(col>>16)*shade*l, g=((col>>8)&255)*shade*(l+.015-.025*sun)
+    const blue=(col&255)*shade*(l+.095-.15*sun)
+    for(let n=2;n<p.length;n++){
+      vertex(a,r,g,blue,kind)
+      vertex(p[n-1],r,g,blue,kind)
+      vertex(p[n],r,g,blue,kind)
+    }
+  }
+  // Grilles emboîtées. Raccords triangulés sur les quatre bords de la grille fine.
+  function terrain() {
+    function grid(x1,z1,x2,z2,s) {
+      const pt=(x,z)=>[x,alt(x,z),z]
+      for(let x=x1;x<x2;x+=s)for(let z=z1;z<z2;z+=s){
+        const p=[pt(x,z),pt(x+s,z),pt(x+s,z+s),pt(x,z+s)]
+        if(s===30 && x>=-390&&x<=360&&z>=-390&&z<=360){
+          const center=pt(x+s/2,z+s/2)
+          for(let t=0;t<4;t++){
+            const a=p[t],b=p[(t+1)%4]
+            let prev=a
+            if((a[0]===b[0]&&abs(a[0])===360)||(a[2]===b[2]&&abs(a[2])===360)){
+              for(let h=2;h<30;h+=2) {
+                const mid=pt(a[0]+(b[0]-a[0])*h/30,a[2]+(b[2]-a[2])*h/30)
+                face([center,prev,mid],0xffffff,0,1,true)
+                prev=mid
+              }
+            }
+            face([center,prev,b],0xffffff,0,1,true)
+          }
+        } else face(p,0xffffff,0,1,true)
+      }
+    }
+    grid(-360,-360,360,360,4)
+    grid(-3600,-3600,3600,-360,30)
+    grid(-3600,360,3600,3600,30)
+    grid(-3600,-360, -360,360,30)
+    grid(360,-360,3600,360,30)
+  }
+  function point(x,z,a,dx,y,dz) {
+    return [x+cos(a)*dx-sin(a)*dz,y,z+sin(a)*dx+cos(a)*dz]
+  }
+  function box(x,z,y,w,d,h,col,a=0,kind=1) {
+    const p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>point(x,z,a,i*w/2,y,j*d/2))
+    const q=p.map(([x,y,z])=>[x,y+h,z])
+    for(let i=0;i<4;i++)face([p[i],q[i],q[(i+1)%4],p[(i+1)%4]],col,kind)
+    face(q,col,kind,1,true)
+  }
+  function frustum(x,z,y,r1,r2,h,n,col,a=0,kind=1) {
+    const ring=(r,k)=>Array.from({length:n},(_,i)=>
+        [x+r*cos(a+TAU*i/n),y+k,z+r*sin(a+TAU*i/n)])
+    const p=ring(r1,0),q=ring(r2,h)
+    for(let i=0;i<n;i++)face([p[i],q[i],q[(i+1)%n],p[(i+1)%n]],col,kind)
+    if (r2)face(q,col,kind,1,true)
+  }
+  function gable(x,z,y,w,d,h,col,a) {
+    const p=(u,v,t)=>point(x,z,a,u*w/2,y+t,v*d/2)
+    for (let i of [-1,1]){
+      face([p(-1,i,0),p(1,i,0),p(1,0,h),p(-1,0,h)],col,2,1,true)
+      face([p(i,i,0),p(i,0,h),p(i,-i,0)],0xefd1a5)
+    }
+    box(x,z,y+h-.05,w,.25,.19,0xe59163,a)
+  }
+  function facade(x,z,y,a,w,h,detail,shutter) {
+    const p=(u,v,k=.065)=>point(x,z,a,u,y+v,-k)
+    function rect(u,v,l,t,color,k,kind=1) {
+      face([p(u,v,k),p(u,v+t,k),p(u+l,v+t,k),p(u+l,v,k)],color,kind)
+    }
+    const nx=Math.floor(w/3.15),ny=clamp(Math.round(h/3.4),1,3)
+    const door=rand()<.53 ? Math.floor(nx/2):-1
+    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+      const u=(i+.5)*w/nx-.55
+      const v=h-(ny-j-.27)*(h/ny),t=min(1.61,h/ny*.52)
+      if(!j&&i===door) {
+        rect(u-.16,-.35,1.43,2.95,0xfff0cd,.057)
+        rect(u-.06,-.4,1.22,2.8,shutter,.09)
+        if(detail)rect(u+.11,1.48,.9,.72,0x403938,.13)
+      } else {
+        rect(u-.12,v-.11,1.25,t+.23,0xfff4da,.05)
+        rect(u,v,1.02,t,0x394244,.09,3)
+        if(detail){
+          rect(u+.46,v,.09,t,0xeccca3,.11)
+          rect(u,v+t*.61,1.02,.079,0xeccca3,.12)
+          rect(u-.51,v,.39,t,shutter,.105)
+          rect(u+1.15,v,.39,t,shutter,.105)
+          rect(u-.15,v-.13,1.32,.14,0xb8a081,.15)
+        }
+      }
+    }
+  }
+  function house([index,height,angle,poly]) {
+    if(index===145||index===136||index===137)return
+    const p=parse(poly),a=angle*.001,ca=cos(a),sa=sin(a)
+    const us=p.map(([x,z])=>x*ca+z*sa),vs=p.map(([x,z])=>-x*sa+z*ca)
+    const U=(min(...us)+max(...us))/2,V=(min(...vs)+max(...vs))/2
+    const x=U*ca-V*sa,z=U*sa+V*ca,w=max(...us)-min(...us),d=max(...vs)-min(...vs)
+    const y=alt(x,z),h=height*.1,E=y+h,near=hypot(x,z)<310
+    const color=pick(palettes.walls),tiles=pick(palettes.tiles),shutter=pick(palettes.shutters)
+    const slope=near?.397:.32,hip=rand()<.47?.94:3.3
+    for(let i=0;i<p.length;i++){
+      const [x0,z0]=p[i],[x1,z1]=p[(i+1)%p.length]
+      const b=min(y-2.8,alt(x0,z0)-1,alt(x1,z1)-1)
+      const wall=(low,high,col)=>face([[x0,low,z0],[x0,high,z0],[x1,high,z1],[x1,low,z1]],col)
+      wall(b,E,color)
+      if(near){
+
+        const wa=Math.atan2(z1-z0,x1-x0)
+        if(h>2.65&&w*d>25)facade(x0,z0,y,wa,hypot(z1-z0,x1-x0),h,true,shutter)
+        const l=hypot(x1-x0,z1-z0)
+        if(l>1.3)box((x0+x1)/2,(z0+z1)/2,E-.21,l+.26,.47,.23,tiles,wa)
+      }
+    }
+    // Quatre plans inclinés découpés suivant le contour cadastral.
+    const corners=us.map((u,i)=>[(u-U)*(1+.5/w),(vs[i]-V)*(1+.5/d)])
+    const dist=[p=>d/2+.25-p[1],p=>d/2+.25+p[1],
+      p=>(w/2+.25-p[0])*hip,p=>(w/2+.25+p[0])*hip]
+    // Prolonger les murs sous les noues des empreintes en L et en U.
+    // Les segments sont coupés aux intersections avec les arêtes du toit.
+    const above=p=>max(0,min(...dist.map(f=>f(p))))*slope
+    const inside=([u,v])=>{
+      let value=false
+      for(let i=0;i<corners.length;i++){
+        const [x0,z0]=corners[i],[x1,z1]=corners[(i+1)%corners.length]
+        if((z0>v)!==(z1>v)&&u<x0+(x1-x0)*(v-z0)/(z1-z0))value=!value
+      }
+      return value
+    }
+    for(let i=0;i<p.length;i++){
+      const n=(i+1)%p.length
+      const start=[us[i]-U,vs[i]-V],end=[us[n]-U,vs[n]-V]
+      const cuts=[0,1]
+      for(let j=0;j<4;j++)for(let k=0;k<j;k++){
+        const s=dist[j](start)-dist[k](start),t=dist[j](end)-dist[k](end)
+        if(s*t<0)cuts.push(s/(s-t))
+      }
+      cuts.sort((a,b)=>a-b)
+      const lerp=t=>start.map((v,k)=>v+(end[k]-v)*t)
+      for(let j=1;j<cuts.length;j++){
+        const l=lerp(cuts[j-1]),r=lerp(cuts[j])
+        const v=(p,h)=>point(x,z,a,p[0],E+h,p[1])
+        face([v(l,-.05),v(l,above(l)),v(r,above(r)),v(r,-.05)],color)
+      }
+    }
+    for(const plane of dist) {
+      let r=corners
+      for(const other of dist)if(plane!==other&&r.length)r=clip(r,p=>other(p)-plane(p))
+      if(r.length>2)face(r.map(p=>point(x,z,a,p[0],E+plane(p)*slope,p[1])),tiles,2,1,true)
+    }
+    if(near && d>2.2){
+      const ridge=w-d/hip
+      if(ridge>0&&[-.5,-.25,0,.25,.5].every(n=>inside([n*ridge,0])))
+        box(x,z,E+slope*(d/2+.25)-.05,ridge+.22,.2,.17,0xe08a59,a,2)
+      if(w>6&&rand()>.21&&inside([w*.21,d*.18])) {
+        const [cx,cy,cz]=point(x,z,a,w*.21,E+(d*.32)*slope,d*.18)
+        box(cx,cz,cy-1,.85,.85,2.45,color,a)
+        box(cx,cz,cy+1.35,1.03,1.03,.22,0x985039,a)
+        box(cx,cz,cy+1.57,.58,.58,.34,0xb95f3b,a)
+      }
+    }
+  }
+  function church() {
+    const a=-.253,x=-18.47,z=-1.05,y=alt(x,z)
+    const white=0xffe6bb,stone=0xeed4a6,slate=0x505c63,shadow=0x373a38
+    function b(u,v,base,w,d,h,c){
+      const [X,Y,Z]=point(x,z,a,u,y+base,v)
+      box(X,Z,Y,w,d,h,c,a)
+    }
+    function roof(u,v,base,w,d,h){
+      const [X,Y,Z]=point(x,z,a,u,y+base,v)
+      gable(X,Z,Y,w,d,h,0xc66437,a)
+    }
+    b(13.2,0,-1,20.8,9,10.8,stone)
+    roof(13.2,0,9.76,21.6,9.9,3.8)
+    const [X,Y,Z]=point(x,z,a,23.4,y,0)
+    frustum(X,Z,Y-1,4.55,4.55,10.8,12,stone,a)
+    frustum(X,Z,Y+9.75,4.97,0,3.85,12,0xbc5931,a,2)
+    for(let j of [-1,1]){
+      b(16.2,j*5,-1,13.3,5.1,8.4,white)
+      roof(16.2,j*5,7.36,14.1,5.75,2.3)
+      for(let i=0;i<=4;i++) b(9.9+i*3.13,j*7.66,-1,.64,.78,8.1,stone)
+      for(let i=0;i<4;i++){
+        b(11.45+i*3.12,j*7.57,2.5,1.08,.12,3.3,shadow)
+        b(11.45+i*3.12,j*7.61,2.5,.1,.14,3.3,stone)
+      }
+    }
+    b(0,0,-1,6.45,6.45,19.7,white)
+    for(let i of [-1,1])for(let j of [-1,1]) {
+      b(i*3,j*3,-1,.8,.8,17.4,stone)
+      b(i*3,j*3,16.3,.91,.91,.27,white)
+    }
+    for (const [k,w,h,c] of [[5,6.7,.26,stone],[12.25,6.62,.22,stone],[18.26,6.86,.42,stone],[18.68,6.98,.17,white],[18.85,6.6,.88,stone],[19.73,6.98,.19,white]]) b(0,0,k,w,w,h,c)
+    for(let j=0;j<4;j++){
+      const side=a+j*PI/2
+      const pt=(u,t,v=3.26)=>point(x,z,side,u,y+t,-v)
+      function arched(u,t,r,h,d,c){
+        const poly=[pt(u-r,t,d)]
+        for(let i=0;i<=12;i++) poly.push(pt(u-r*cos(i*PI/12),t+h+r*sin(i*PI/12),d))
+        poly.push(pt(u+r,t,d))
+        face(poly,c)
+      }
+      for(const k of [-.57,.57]){
+        arched(k,14.1,.55,2.35,3.26,0xc3a77f)
+        arched(k,14.1,.44,2.23,3.28,shadow)
+        arched(k*.68,9.5,.29,1.17,3.26,shadow)
+      }
+      arched(0,-.8,1.85,3.8,3.26,0xaa916d)
+      arched(0,-.8,1.57,3.8,3.31,0x494138)
+      for(const [r,d,c] of [[.98,3.34,0x594e3c],[.85,3.37,0xfff1cc]]) {
+        face(Array.from({length:24},(_,i)=>pt(r*cos(i*TAU/24),12.2-r*sin(i*TAU/24),d)),c)
+      }
+      face([pt(-.08,12.12,3.4),pt(-.07,12.8,3.4),pt(.065,12.8,3.4),pt(.07,12.21,3.4),pt(.52,11.87,3.4)],shadow)
+      for(let k=-2;k<=2;k++)arched(k*1.1,18.99,.29,.26,3.33,0x786952)
+    }
+    frustum(x,z,y+19.9,3.5,2.97,1.15,8,0x6a7071,a+PI/8)
+    frustum(x,z,y+21.05,3.02,.11,11.62,8,slate,a+PI/8)
+    for(let i=0;i<8;i++){
+      const r=3*(1-(i+.55)/8)
+      frustum(x,z,y+21.77+1.45*i,r+.15,r+.11,.12,8,0x808584,a+PI/8)
+    }
+    b(0,0,32.2,.15,.15,2.25,0x4a4638)
+    b(0,0,33.66,1.33,.16,.13,0x4a4638)
+  }
+  function museum() {
+    const x=32,z=56,a=-.174,y=alt(x,z)
+    box(x,z,y-3,10.3,23,9.2,0xcea477,a)
+    for(let i=0;i<6;i++) {
+      const c=i%2?0xe4c38b:0xf0d4a0
+      box(x,z,y+6.2+i*.55,11-i,23.8-i,.56,c,a)
+    }
+    box(x,z,y+9.51,4.7,15,.22,0x917455,a)
+    box(x,z,y+9.75,3.5,12,.5,0x7e9992,a)
+    for(let i=-1;i<=1;i+=2){
+      const [X,Y,Z]=point(x,z,a,i*5.2,y+2,0)
+      box(X,Z,Y,.25,20,3.84,0x456565,a,3)
+      for(let j=-4;j<=4;j++){
+        const [X,Y,Z]=point(x,z,a,i*5.35,y-2,j*2.35)
+        box(X,Z,Y,.48,.42,8.3,0xeac88c,a)
+      }
+    }
+    // Drapeau à la mairie
+    const yy=alt(-36,44)
+    box(-36,44,yy,.12,.12,9,0xeee9d5)
+    ;[0x315888,0xfff7dc,0xd94e38].forEach((c,i)=>box(-35.6+i*.8,44,yy+7.25,.81,.11,1.52,c))
+    for (const [x,z,r] of [[118,24,4],[134,34,4],[142,53,4],[152,73,3],[177,59,3.5]]) {
+      const y=alt(x,z)
+      frustum(x,z,y-.5,r*.88,r*.88,2.3,10,0xa57341)
+      frustum(x,z,y+1.8,r,.23,3.7,10,0xe4b365)
+      frustum(x,z,y+1.6,r,0,1,10,0x825c39)
+    }
+    // Silhouettes des reconstitutions animalières de l’ArchéoParc.
+    for(const [x,z,r] of [[62,14,1.3],[68,19,.78],[95,21,1.1]]){
+      const base=alt(x,z)
+      for(const i of [-1,1])for(const j of [-1,1])
+        frustum(x+i*r,z+j*.56*r,base-.5,.25*r,.35*r,2*r,7,0x684630)
+      crown(x,base+.85*r,z,1.55*r,2.4*r,0x865431,4)
+      crown(x+1.38*r,base+1.15*r,z,.96*r,1.86*r,0x754428,3)
+      frustum(x+2*r,z,base+.18*r,.14*r,.32*r,1.76*r,7,0x603925)
+      for(const i of [-1,1])for(let j=0;j<7;j++){
+        const a=j*.34
+        box(x+(2.2+j*.15)*r,z+i*.49*r,base+(1.51-.38*sin(a))*r,.25*r,.1*r,.16*r,0xffe6b6)
+      }
+    }
+    // Les trois évocations sculptées et les gradins du parvis.
+    for(let j=0;j<6;j++)box(23+j*.5,55,y+7.25+j*.28,1.3,18,.3,0xc4a279,a)
+    for(let j of [-1,0,1]){
+      const [X,Y,Z]=point(x,z,a,-1.7,y+10.2,j*6)
+      frustum(X,Z,Y,.075,.075,1,6,0x706352)
+      frustum(X,Z,Y+1,.32,.6,1.2,8,0xe7cd9e)
+      frustum(X,Z,Y+2.2,.6,.35,.4,8,0xe7cd9e)
+    }
+    // Mobilier des espaces publics du bourg.
+    for(const [x,z] of [[-21,10],[-13,26],[-8.8,46],[-4.5,72],[10.7,120],[-15,-40],[-24,-6],[8,43]]){
+      const y=alt(x,z)
+      frustum(x,z,y-.5,.094,.051,4.35,6,0x41413a)
+      frustum(x,z,y+3.8,.18,.26,.45,4,0xffdb94,0,3)
+      frustum(x,z,y+4.25,.39,.04,.22,4,0x3e463c)
+    }
+    for(const [x,z] of [[-3,26],[0,24],[43,48],[20,156],[29,150]]){
+      const y=alt(x,z)
+      box(x,z,y+.44,1.95,.56,.14,0xa37543,-.17)
+      box(x,z-.26,y+.6,1.95,.1,.42,0xa37543,-.17)
+      for(const s of [-.79,.79])box(x+s,z,y-.2,.14,.4,.7,0x45473c)
+    }
+    // L'entrée de la grotte, suggérée par un surplomb de calcaire irrégulier.
+    const h=alt(-1932,550),R=random(1932)
+    for(let i=0;i<54;i++){
+      const a=i/53*PI,x=-1932+cos(a)*(8+R()*12),z=550-sin(a)*(5+R()*10)
+      const v=2.2+R()*4.6
+      crown(x,h-5,z,v,8+R()*5+sin(a)*2,pick([0xa79875,0x9b9272,0xc8be9f,0x897f69]),3)
+      if(R()<.66)crown(x,h+3,z,v*.96,3+R()*4,0x648042,3)
+    }
+    const arch=[[-1938,h-2,552],[-1937,h+2.5,552],[-1935,h+4.6,552],[-1931,h+5,552],[-1927,h+3.2,552],[-1926,h-2,552]]
+    face(arch,0x2d271f)
+    for(let i=0;i<5;i++){
+      const outer=([x,y,z])=>[-1932+(x+1932)*1.62,y+2.6,z-5]
+      face([arch[i],arch[i+1],outer(arch[i+1]),outer(arch[i])],0xb8a78d,1,.85+R()*.22,true)
+    }
+    for(let i=0;i<100;i++){
+      const x=-1932+(R()-.5)*52,z=550+(R()-.5)*26
+      if(abs(x+1932)<5)continue
+      const y=alt(x,z)
+      const v=.28+R()*1.25
+      crown(x,y-.4,z,v,v*1.35,R()<.42?0x9e9679:0x688743,2)
+    }
+    for(let i=0;i<145;i++){
+      const a=R()*TAU,d=18+R()*58
+      const x=-1932+cos(a)*d,z=550+sin(a)*d
+      if(z>547&&abs(x+1932+.3*(z-550))<13)continue
+      tree([x,z,8+R()*11,0])
+    }
+    for(let i=0;i<13;i++){
+      const x=-1932-i*.31,z=555+i
+      box(x,z,alt(x,z)+.04,3.3,1,.12,0xaf9667,.30)
+      if(i%3===0)for(let k of [-1,1])box(x+1.6*k,z,alt(x,z)-.1,.14,.15,1.4,0x775436)
+    }
+  }
+  function crown(x,y,z,r,h,c,steps) {
+    const n=steps===1?5:7
+    let ring=[[x,y,z]],a=rand()
+    for(let j=1;j<=steps+1;j++){
+      const t=j/(steps+1)
+      const rad=r*Math.pow(sin(PI*t),.68)
+      a+=.39
+      const layer=j===steps+1?[[x+.08*r,y+h,z]]:Array.from({length:n},(_,i)=>{
+        const d=rad*(.84+.3*rand()),angle=a+TAU*i/n
+        return [x+cos(angle)*d,y+h*(t+.13*(rand()-.5)),z+sin(angle)*d]
+      })
+      for(let i=0;i<n;i++){
+        const k=(i+1)%n
+        const base=ring[i]||ring[0],tip=layer[k]||layer[0]
+        if(layer.length>1) face([base,layer[i],tip],c,4,.78+.29*t+rand()*.1)
+        if(ring.length>1) face([base,tip,ring[k]],c,4,.85+.25*t+rand()*.07)
+      }
+      ring=layer
+    }
+  }
+  function tree([x,z,h,type]) {
+    const y=alt(x,z),close=abs(x)<325&&abs(z)<325||hypot(x+1932,z-550)<140
+    const c=type?0x376944:pick(palettes.leaves)
+    if(!close) {
+      crown(x,y-h*.23,z,h*.88,h*1.3,c,1)
+      return
+    }
+    frustum(x,z,y-.5,h*.036,h*.019,h*.6,5,0x74503a)
+    crown(x,y+.18*h,z,h*(type?.146:.402),h*.84,c,type?4:3)
+    if(!type&&abs(x)<170&&abs(z)<240){
+      const a=rand()*TAU
+      for(const j of [a,a+2.6])crown(x+cos(j)*h*.254,y+.17*h,z+sin(j)*h*.254,h*.25,h*(.42+.2*rand()),c,2)
+    }
+  }
+  terrain()
+  const groundEnd=offset/4
+  for(const h of data.buildings)house(h)
+  church()
+  museum()
+  for (const t of trees)if(hypot(t[0]+1932,t[1]-550)>68)tree(t)
+  return {vertices:u.subarray(0,offset*4),groundEnd}
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Brassempouy en 3D · Une promenade en Chalosse</title>
+  <meta name="description" content="Survolez Brassempouy dans les Landes. Visitez le village et le PréhistoSite, explorez les archives photographiques et le plan cadastral de la commune.">
+  <meta name="theme-color" content="#244b40">
+  <link rel="icon" href="./embleme.svg">
+  <link rel="preload" href="./assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main id="map" aria-label="Maquette interactive de Brassempouy">
+    <canvas id="village" aria-label="Vue en trois dimensions du bourg" tabindex="0"></canvas>
+    <canvas id="plan" aria-label="Carte interactive" hidden tabindex="0"></canvas>
+    <div id="loading" role="status"><img src="embleme.svg" alt="" width="68" height="68"><span>Brassempouy</span><small>Préparation du village…</small></div>
+    <div id="pins"></div>
+  </main>
+  <header>
+    <button id="brand" title="Retour au bourg"><img src="./embleme.svg" alt=""><span>Brassempouy<small>40330 &nbsp;·&nbsp; LANDES</small></span></button>
+    <nav aria-label="Modes de visite">
+      <button id="explore" class="selected"><i data-icon="cube"></i>Village 3D</button>
+      <button id="museum"><i data-icon="museum"></i>Musée</button>
+      <button id="cad"><i data-icon="map"></i>Cadastre</button>
+    </nav>
+    <div class="top-tools">
+      <button class="round" id="help" title="Aide et crédits" aria-label="Aide et crédits"><i data-icon="info"></i></button>
+      <button class="round" id="expand" title="Plein écran" aria-label="Plein écran"><i data-icon="expand"></i></button>
+    </div>
+  </header>
+  <div id="controls" aria-label="Commandes de la carte">
+    <button class="round" id="compass" title="Orienter au nord" aria-label="Orienter au nord">
+      <svg viewBox="0 0 50 50"><g id="needle"><text x="25" y="12" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor">N</text>
+      <path d="M25 14 19 29 25 26 31 29Z" fill="#cf5839"/><path d="M25 40 19 29 25 26 31 29Z" fill="#315247"/></g></svg>
+    </button>
+    <div class="zoom">
+      <button id="plus" title="Zoom avant" aria-label="Zoom avant"><i data-icon="plus"></i></button>
+      <button id="minus" title="Zoom arrière" aria-label="Zoom arrière"><i data-icon="minus"></i></button>
+    </div>
+    <button class="round" id="reset" title="Recentrer la vue" aria-label="Recentrer la vue"><i data-icon="locate"></i></button>
+    <button class="round" id="light" title="Changer la lumière" aria-label="Changer la lumière"><i data-icon="sun"></i></button>
+  </div>
+  <aside id="story" class="panel" hidden></aside>
+  <aside id="parcel" class="panel" hidden aria-label="Plan cadastral"></aside>
+  <div id="notice" role="status" hidden></div>
+  <footer>
+    <button id="tour" class="primary"><i data-icon="play"></i>Visite guidée</button>
+    <div id="views" aria-label="Points de vue"></div>
+    <div id="scale"><span></span><div></div></div>
+  </footer>
+  <div id="credits">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · IGN · DGFiP <button id="sources">Crédits</button></div>
+  <dialog id="dialog"></dialog>
+  <noscript>Activez JavaScript pour visiter le village.</noscript>
+</body></html>
