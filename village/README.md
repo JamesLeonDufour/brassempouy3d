@@ -36,7 +36,14 @@ Dans **Cadastre**, choisir une couche puis cliquer sur un élément. Rechercher 
 
 ### Manoir de Bareit · AA 98
 
-Le [raccourci du manoir](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit) ouvre la vue aérienne. Cliquer sur le repère pour accéder aux vues côté rue, côté cour et sur le porche. « AA 98 ↗ » affiche les 3 667 m² de la parcelle 40054000AA0098. Le plan permet aussi de rechercher `AA98` puis de revenir à la vue 3D dédiée. La photo de rue est la onzième notice du musée.
+Le [raccourci du manoir](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit) ouvre la vue aérienne. Cliquer sur le repère pour accéder aux vues côté rue, côté cour et sur le porche. « AA 98 » affiche les 3 667 m² de la parcelle 40054000AA0098. Le plan permet aussi de rechercher `AA98` puis de revenir à la vue 3D dédiée. La photo de rue est la onzième notice du musée.
+
+### Partager un lieu, un document ou une parcelle
+
+Le bouton « Copier le lien » figure dans chaque fiche et en tête du musée. Si le navigateur refuse l’accès au presse-papiers, une adresse sélectionnable le remplace. Dans le cadastre, copier l’adresse du navigateur après avoir sélectionné une parcelle. Un lien de lieu ouvre la vue prédéfinie. Le zoom et les déplacements libres restent propres au visiteur.
+
+- Pour le manoir, ouvrir la [façade côté rue](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit/rue), la [cour](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit/cour), le [porche](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit/porche), le [cliché des lucarnes](https://jamesleondufour.github.io/brassempouy3d/village/dist/#archives/11) ou la [parcelle AA 98](https://jamesleondufour.github.io/brassempouy3d/village/dist/#cadastre/AA98).
+- Les autres lieux ont les raccourcis `#eglise`, `#mairie`, `#musee`, `#archeoparc` et `#grottes`. Le musée photographique utilise `#archives/1` à `#archives/11`. Les liens fonctionnent aussi quand on change d’adresse dans le même onglet.
 
 ### Le carnet de la Dame
 
@@ -89,13 +96,14 @@ Le [cadastre Etalab](https://cadastre.data.gouv.fr/datasets/cadastre-etalab) est
 | `dist/parcours.js`, `enigmes.js` | Personnage 3D, tracés, collisions et activités |
 | `scripts/toitures.py` | Squelettes droits, triangulation contrainte et contrôle des surfaces |
 | `scripts/test-jeu.mjs` | Partie complète sur DOM simulé |
+| `scripts/test-liens.mjs` | Liens directs et changements de vue sans rechargement sur DOM simulé |
 | `dist/rendu.js` | Projection, shaders WebGL, ombres et filtrage des bois hors champ |
 | `dist/plan.js` | Cadastre Canvas 2D, recherche et sélection |
 | `scripts/donnees.py` | Acquisition et conversion géographique |
 | `scripts/archives.py` | Téléchargement des vues existantes et de leurs miniatures |
 | `scripts/verifier.mjs` | Tests reproductibles sur le site livré |
 
-Le premier chargement représente environ **410 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 29 ko de code et de styles à la demande. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 4,43 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
+Le premier chargement représente environ **413 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 29 ko de code et de styles à la demande. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 4,43 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
 
 Le rendu ne dépend d’aucune bibliothèque 3D externe. Les surfaces sont construites au lancement. Les sommets utilisent 16 octets par position et couleur. Les ombres sont calculées une fois sur le bourg. Les arbres sont regroupés par secteurs de 300 m pour ignorer ceux hors champ. Le rendu se fait pendant les transitions et en réponse aux interactions, avec une limite de 2,95 millions de pixels. La préférence système de réduction des animations supprime les vols de caméra.
 
@@ -137,6 +145,7 @@ Pour simuler une partie complète, installer la dépendance de test jsdom en deh
 npm.cmd install --prefix "$env:TEMP\brassempouy-verif-jeu" --ignore-scripts --no-audit --no-fund jsdom@26
 $env:NODE_PATH="$env:TEMP\brassempouy-verif-jeu\node_modules"
 node scripts/test-jeu.mjs
+node scripts/test-liens.mjs
 ```
 
 [GitHub Pages](https://jamesleondufour.github.io/brassempouy3d/) publie la racine de la branche `main`. Le point d’entrée redirige vers `village/dist/` en conservant les raccourcis `#bareit` et `#jeu`. Contrôler le déploiement après chaque envoi.

@@ -27,12 +27,14 @@ function shape(ctx,rings){
   for(const ring of rings){path(ctx,ring,.1);ctx.closePath()}
 }
 
-export function planViewer(canvas,panel,data,move,close,visit) {
+export function planViewer(canvas,panel,data,move,close,visit,selection) {
   const ctx=canvas.getContext('2d')
-  let records,selected,mode='parcelles',scale=1,info
+  let loading,records,selected,mode='parcelles',scale=1,info
   const get=id=>panel.querySelector('#'+id)
   function show(record){
     selected=record
+    const parcel=mode==='parcelles'&&record?.[0]
+    selection(parcel?parcel.section+Number(parcel.numero):'')
     if(!record){
       info.textContent='Cliquez sur le plan pour identifier un élément.'
       return
@@ -71,7 +73,10 @@ export function planViewer(canvas,panel,data,move,close,visit) {
   async function open(){
     if(records)return
     panel.innerHTML='<p>Chargement du cadastre…</p>'
-    records=await dataset('cadastre')
+    if(!loading)loading=dataset('cadastre').catch(e=>{loading=null;throw e})
+    const loaded=await loading
+    if(records)return
+    records=loaded
     for(const list of Object.values(records))for(const item of list)item.push(bounds(item[1]))
     panel.innerHTML=`<button class="round close" aria-label="Fermer le cadastre">${icon('close')}</button><h2>Cadastre</h2>
       <details open><summary>Rechercher et afficher</summary>

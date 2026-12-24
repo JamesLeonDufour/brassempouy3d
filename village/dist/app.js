@@ -11,6 +11,66 @@ const closeButton='<button class="round close" aria-label="Fermer">'+icon('close
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
 const startData=Promise.all([dataset('village'),dataset('osm')])
 let game,world,starting=false
+const placeKeys=['','eglise','musee','archeoparc','grottes','mairie','bareit']
+const manorAngles={rue:'street',cour:'yard',porche:'arch'}
+let sceneKey='',parcelKey='',navigation=0
+function syncAddress(){
+  const photo=modal.open&&modal.classList.contains('gallery')
+  const key=mode==='game'?'jeu':photo?'archives/'+(photoIndex+1):
+    mode==='cad'?'cadastre'+(parcelKey?'/'+parcelKey:''):sceneKey
+  const hash=key?'#'+key:''
+  if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)
+}
+function manorView(angle,ms){
+  const settings={
+    rue:{x:28,z:284,pitch:.35,d:mobile()?82:59},
+    cour:{x:40,z:297,yaw:1.04,pitch:.67,d:mobile()?113:82},
+    porche:{x:48.6,z:312,lift:3.72,yaw:.025,pitch:.245,d:mobile()?40:28}
+  }
+  sceneKey='bareit/'+angle
+  syncAddress()
+  for(const [key,id] of Object.entries(manorAngles))$(id)?.setAttribute('aria-pressed',String(key===angle))
+  fly({...preset(6),...settings[angle]},ms)
+}
+async function followAddress(){
+  const id=++navigation
+  const [key,arg='']=location.hash.slice(1).toLowerCase().split('/')
+  if(key==='jeu'&&game)return
+  game?.quit()
+  modal.close()
+  closeStory()
+  if(key==='jeu'){await startGame();return}
+  if(key==='cadastre'){
+    await switchMode(true)
+    if(navigation===id&&mode==='cad'&&/^[a-z0-9]{2,20}$/.test(arg))map.find(arg)
+    return
+  }
+  if(key==='archives'&&/^\d+$/.test(arg)&&+arg>=1&&+arg<=photos.length){
+    openGallery(Number(arg)-1)
+    return
+  }
+  const i=placeKeys.indexOf(key)
+  go(i<0?0:i,0)
+  if(i===6&&Object.hasOwn(manorAngles,arg))manorView(arg,0)
+}
+function copyLink(button){
+  button.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(location.href)
+      button.textContent='Lien copié'
+      setTimeout(()=>button.textContent='Copier le lien',1900)
+    }catch{
+      const field=document.createElement('input')
+      field.value=location.href
+      field.readOnly=true
+      field.setAttribute('aria-label','Lien à copier')
+      field.className='share-url'
+      button.replaceWith(field)
+      field.focus()
+      field.select()
+    }
+  }
+}
 let draw,alt,map,light=0,current=0,mode='explore',noticeTimer
 let animation,raf,projectionNow,story=null
 const buttons=[],pins=[]
@@ -104,8 +164,9 @@ function highlight(index) {
   })
 }
 function go(index,ms) {
-  if(!game)history.replaceState(null,'',index===6?'#bareit':location.pathname+location.search)
   if(mode==='cad')switchMode(false)
+  sceneKey=placeKeys[index]
+  syncAddress()
   const to=preset(index)
   highlight(index)
   fly(to,ms??(Math.abs(to.x-camera.x)>900?1850:880))
@@ -125,14 +186,13 @@ function showPlace(index,step=-1) {
   const controls=step<0?'':`<div class="paging"><button id="prev" ${step===0?'hidden':''}>Précédent</button><span>${step+1} / ${tour.length}</span><button class="secondary" id="next">${step===tour.length-1?'Terminer':'Suivant'}</button></div>`
   s.innerHTML=closeButton+`<button style="width:100%" id="storyCover" aria-label="Agrandir la photographie"><img class="story-img" src="./assets/${photo[0]}" alt="${photo[1]}"></button>
     <div class="panel-body"><div class="eyebrow">${p.label}</div><h2>${p.name||p.title}</h2><p>${p.text}</p>
-    ${index===6?'<div class="angles"><button class="secondary" id="street">Côté rue</button><button class="secondary" id="yard">Côté cour</button><button class="secondary" id="arch">Porche</button><button id="findManor">AA 98 ↗</button></div>':''}
-    <button class="primary" id="toGallery">${icon('gallery')}${index===2?'Visiter le musée':'Voir les archives'}</button>${controls}</div>`
+    ${index===6?'<div class="angles"><button class="secondary" id="street">Côté rue</button><button class="secondary" id="yard">Côté cour</button><button class="secondary" id="arch">Porche</button><button id="findManor">AA 98</button></div>':''}
+    <button class="primary" id="toGallery">${icon('gallery')}${index===2?'Visiter le musée':'Voir les archives'}</button><button class="copy-link" id="sharePlace">Copier le lien</button>${controls}</div>`
   s.querySelector('.close').onclick=closeStory
+  copyLink($('sharePlace'))
   $('toGallery').onclick=$('storyCover').onclick=()=>openGallery(p.image)
   if(index===6){
-    $('street').onclick=()=>fly({...preset(6),x:28,z:284,pitch:.35,d:mobile()?82:59})
-    $('yard').onclick=()=>fly({...preset(6),x:40,z:297,yaw:1.04,pitch:.67,d:mobile()?113:82})
-    $('arch').onclick=()=>fly({...preset(6),x:48.6,z:312,lift:3.72,yaw:.025,pitch:.245,d:mobile()?40:28})
+    for(const [key,id] of Object.entries(manorAngles))$(id).onclick=()=>manorView(key)
     $('findManor').onclick=async()=>{await switchMode(true);if(mode==='cad')map.find('AA 98')}
   }
   if(step>=0){
@@ -193,7 +253,7 @@ modal.addEventListener('click',e=>{
   const r=modal.getBoundingClientRect()
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()
 })
-modal.onclose=()=>selectNav(mode)
+modal.onclose=()=>{if(!modal.open){selectNav(mode);syncAddress()}}
 let photoIndex=0
 function openGallery(n=0) {
   selectNav('museum')
@@ -203,11 +263,13 @@ function openGallery(n=0) {
   const art=`<img alt="${title}" src="./assets/${file}">`
   const slider=compare?`<img id="after" alt="Photographie aérienne récente" src="./data/actuel.jpg" style="clip-path:inset(0 0 0 50%)"><b>1950–1965</b><b>Aujourd’hui</b><i></i><input aria-label="Part de la photographie ancienne" type="range" min="0" max="100" value="50">`:''
   const thumbs=photos.map(([src,t],i)=>`<button title="${t}" aria-label="${t}" class="${photoIndex===i?'active':''}"><img loading="lazy" src="./assets/mini/${src.split('/').pop()}" alt=""></button>`).join('')
-  displayDialog(`<div class="gallery-head"><h2>Le musée</h2><span>Archives et collections</span></div>
+  displayDialog(`<div class="gallery-head"><h2>Le musée</h2><span>Archives et collections</span><button class="copy-link" id="sharePhoto">Copier le lien</button></div>
     <div class="gallery-body"><div class="art ${compare?'compare':''}">${art}${slider}${compare?'':'<button id="enlarge" class="round" title="Agrandir la photo" aria-label="Agrandir la photo">'+icon('expand')+'</button>'}</div>
     <article><span class="eyebrow">${date}</span><h2>${title}</h2><p>${desc}</p><small>${credit(photo)}</small>
     <div class="paging"><button class="secondary" id="previousPhoto">Précédent</button><span>${photoIndex+1} / ${photos.length}</span><button id="nextPhoto" class="primary">Suivant</button></div></article></div>
     <div class="thumbs">${thumbs}</div>`,'gallery')
+  copyLink($('sharePhoto'))
+  syncAddress()
   if(!compare)$('enlarge').onclick=()=>{
     const large=modal.classList.toggle('large')
     $('enlarge').innerHTML=icon(large?'shrink':'expand')
@@ -229,7 +291,8 @@ function help(sourcesOnly=false){
   const intro=`<h2>Explorer le village</h2><p>Choisissez une vue en bas de l’écran ou touchez un repère pour découvrir le lieu.</p>
     <ul><li>Faites glisser pour vous déplacer.</li><li>Tournez et inclinez avec le clic droit ou avec Maj et le clic gauche. Sur mobile, pivotez à deux doigts.</li><li>Zoomez avec la molette, les boutons ou deux doigts.</li>
     <li>Les touches directionnelles déplacent la vue. Avec Maj, elles orientent la caméra. La touche Début recentre la vue.</li>
-    <li>Sélectionnez une vue une seconde fois pour ouvrir sa fiche. Le soleil change la lumière. La boussole rétablit le nord.</li></ul>`
+    <li>Sélectionnez une vue une seconde fois pour ouvrir sa fiche. Le soleil change la lumière. La boussole rétablit le nord.</li>
+    <li>Pour partager une vue ou une photo, ouvrez la fiche et choisissez « Copier le lien ». Vous pouvez aussi copier l’adresse d’une parcelle après sa sélection.</li></ul>`
   displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
     <h3>Le carnet de la Dame</h3><p>Choisissez Jouer pour vous déplacer à pied et résoudre sept énigmes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
     <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
@@ -240,6 +303,8 @@ function help(sourcesOnly=false){
 async function switchMode(cad){
   closeStory()
   mode=cad?'cad':'explore'
+  if(!cad)sceneKey=''
+  syncAddress()
   stop()
   document.body.classList.toggle('cadastre',cad)
   selectNav(mode)
@@ -323,8 +388,10 @@ function reset(){
 async function startGame(){
   if(game||starting)return
   starting=true
+  const startId=navigation
   try{
     const {adventure}=await import('./jeu.js')
+    if(startId!==navigation&&location.hash!=='#jeu')return
     if(mode==='cad')await switchMode(false)
     modal.close()
     closeStory()
@@ -333,7 +400,7 @@ async function startGame(){
     mode='game'
     document.body.classList.add('playing')
     $('quest').hidden=false
-    history.replaceState(null,'','#jeu')
+    syncAddress()
     game=adventure($('quest'),world,alt,Boolean(draw),opts=>{
       Object.assign(camera,opts)
       invalidate()
@@ -343,7 +410,7 @@ async function startGame(){
       camera=prior
       document.body.classList.remove('playing')
       $('quest').hidden=true
-      history.replaceState(null,'',current===6?'#bareit':location.pathname+location.search)
+      syncAddress()
       $('game').focus()
       invalidate()
     })
@@ -353,6 +420,7 @@ async function startGame(){
     mode='explore'
     $('quest').hidden=true
     document.body.classList.remove('playing')
+    syncAddress()
     notify('Impossible de lancer le jeu. Actualisez la page.')
   }finally{starting=false}
 }
@@ -422,7 +490,7 @@ async function init(){
     if(view.place===6){go(6);return}
     camera={...preset(0),...view,pitch:.94}
     invalidate()
-  })
+  },key=>{parcelKey=key;syncAddress()})
   try{draw=renderer(canvas,data,alt)}catch(error){console.error(error)}
   if(!draw){
     $('explore').lastChild.textContent='Village'
@@ -435,8 +503,8 @@ async function init(){
   previews()
   render()
   $('loading').hidden=true
-  if(location.hash==='#bareit')go(6,0)
-  if(location.hash==='#jeu')startGame()
+  addEventListener('hashchange',followAddress)
+  if(location.hash)await followAddress()
   document.fonts.ready.then(invalidate)
 }
 init().catch(error=>{

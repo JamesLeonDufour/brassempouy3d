@@ -270,5 +270,5 @@ export function adventure(root,data,alt,webgl,view,exit){
   on(window,'keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key))
   prepare()
   journal()
-  return {actor,overlay}
+  return {actor,overlay,quit}
 }

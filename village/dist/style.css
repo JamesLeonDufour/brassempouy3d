@@ -231,3 +231,10 @@ dialog.large{width:95vw}
 .playing header,.playing footer,.playing #controls,.playing #pins,.playing #sources{display:none}
 .playing #credits{font-size:.68rem;pointer-events:none}
 #quest{position:absolute;inset:0;z-index:2;touch-action:none}
+.copy-link{font-size:.84rem;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+#sharePlace{display:flex;margin:6px auto 0}
+#sharePhoto{margin-left:auto;margin-right:44px}
+.angles [aria-pressed=true]{background:var(--pine);color:white}
+.share-url{display:block;max-width:100%;margin:7px auto;padding:6px;border:1px solid var(--line);border-radius:8px}
+.gallery-head .share-url{min-width:0;margin-right:40px}
+@media(max-width:415px){.gallery-head{gap:7px;padding:14px}.gallery-head .copy-link{font-size:.78rem}}
