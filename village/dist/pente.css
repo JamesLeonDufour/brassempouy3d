@@ -1,0 +1,41 @@
+#gradeTop{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:flex-start}
+#gradeTop div,#gradePanel{padding:15px 24px;border-radius:22px;background:var(--paper);box-shadow:var(--shadow)}
+#gradeTop h2,#gradeStats b{font:600 1.7rem/1.1 var(--serif);letter-spacing:-.03em;margin:4px 0 0}
+#gradeTop small,#gradeStats small{display:block;color:#9e4f30;letter-spacing:.07em;text-transform:uppercase;font-size:.68rem;font-weight:750}
+#gradePin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#c8572e;box-shadow:0 0 0 4px white;width:15px;height:15px}
+#gradePanel{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);width:min(710px,95vw);padding:17px 26px 13px}
+#gradeStats,#streetStops{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#gradeStats b{font-size:1.42rem;display:block;font-variant-numeric:tabular-nums}
+#gradeStats span{min-width:100px}
+#liftGrade{border-radius:26px;height:38px;min-width:106px;background:var(--pine);color:white;font-size:.84rem}
+#graph{height:clamp(46px,9vh,86px);position:relative;margin:10px 0 4px}
+#graph svg,#graph input,#graph i{position:absolute;inset:0;width:100%;height:100%}
+#graph i{left:var(--along);width:2px;background:#a94928}
+#graph b{position:absolute;left:var(--along);top:var(--elev);height:18px;width:18px;background:#b94f2f;border:3px solid white;box-shadow:0 2px 6px #0005;border-radius:50%;transform:translate(-45%,-50%)}
+#graph input{left:-9px;width:calc(100% + 18px);appearance:none;opacity:0;margin:0;touch-action:none;cursor:ew-resize}
+#graph input::-webkit-slider-thumb{appearance:none;width:18px;height:22px}
+#graph input::-moz-range-thumb{width:18px;height:22px;border:none}
+#graph:has(:focus-visible){outline:2px solid #d88a57;outline-offset:3px}
+#streetStops button{font-size:.86rem;padding:7px 8px;border-radius:20px}
+#streetStops [aria-pressed=true],#streetStops button:hover{color:#8f3418;background:#ffedbb}
+#gradeSummary{text-align:center;font-size:clamp(.69rem,3vw,.84rem);font-weight:700;margin:4px 0}
+#gradeCredit{display:block;text-align:center;font-size:.72rem;color:#576c60;margin-top:3px}
+@media(max-width:620px),(max-height:590px){
+ #gradeTop{top:12px;left:12px;right:12px}
+ #gradePanel{padding:12px 15px 9px;bottom:25px;border-radius:17px}
+ #gradeTop div{padding:11px 16px;border-radius:16px}
+ #gradeTop h2{font-size:1.32rem}
+ #gradeStats small{font-size:.55rem;letter-spacing:0}
+ #gradeStats span{min-width:0}
+ #gradeStats b{font-size:1.04rem}
+ #gradeCredit{font-size:.61rem}
+ #liftGrade{font-size:.73rem;min-width:74px;height:34px}
+ #streetStops{gap:0}
+ #streetStops button{font-size:.73rem;padding:7px 4px}
+}
+@media(max-height:500px){
+ #gradePanel{padding:8px 18px 5px}
+ #gradeTop div,#gradeSummary,#gradeCredit{display:none}
+ #gradeTop{justify-content:flex-end}
+ #graph{height:33px;margin:6px 0 0}
+}

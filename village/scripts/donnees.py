@@ -64,17 +64,31 @@ def dem(key, step, size):
     return np.rint(gaussian_filter(grid, 0.63) * 5).astype(int).flatten().tolist()
 
 
-def axis_dem():
-    # Nœuds tous les 6 mètres du nord au sud, avec une marge de demi-pixel.
-    bbox = f'{LAT-1143/DZ},{LON-483/DX},{LAT+1083/DZ},{LON+483/DX}'
-    data = get('axe-6m.bil', WMS, SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap',
-               LAYERS='RGEALTI-MNT_PYR-ZIP_FXX_LAMB93_WMS', STYLES='', CRS='EPSG:4326',
-               BBOX=bbox, WIDTH=161, HEIGHT=371, FORMAT='image/x-bil;bits=32')
-    grid = np.frombuffer(data,'<f4').reshape(371,161)
-    assert grid.min()>0 and grid.max()<300
-    nodes = np.rint(gaussian_filter(grid, 0.63)*5).astype(int)
-    # Conserver la première cote de chaque ligne puis les différences successives.
+def deltas(grid,scale):
+    nodes = np.rint(grid*scale).astype(int)
     return np.diff(nodes,axis=1,prepend=0).flatten().tolist()
+
+
+def lidar(x0,z0,width,height,step):
+    # Le pas de l’extraction est indépendant de la résolution nominale du MNT.
+    s = step/2
+    bbox = f'{LAT-(z0+step*(height-1)+s)/DZ},{LON+(x0-s)/DX},{LAT-(z0-s)/DZ},{LON+(x0+step*(width-1)+s)/DX}'
+    key = f'LD-{x0}-{z0}-{width}-{height}-{step}-LAMB93.bil'
+    raw = get(key,WMS,SERVICE='WMS',VERSION='1.3.0', REQUEST='GetMap',
+              LAYERS='IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93',
+              STYLES='',CRS='EPSG:4326',BBOX=bbox,WIDTH=width,HEIGHT=height,FORMAT='image/x-bil;bits=32')
+    grid = np.frombuffer(raw,'<f4').reshape(height,width)
+    assert grid.min()>0 and grid.max()<300
+    return grid
+
+
+def terrain():
+    center = lidar(-360,-360,721,721,1)
+    axis = lidar(-480,-1080,481,1111,2)
+    outer = np.array(dem('commune.bil',30,241)).reshape(241,241)
+    return dict(street=deltas(center[340:677,312:409],50),
+                near=deltas(gaussian_filter(center,1.15)[::4,::4],10),
+                axis=deltas(gaussian_filter(axis,.9)[::3,::3],5),far=deltas(outer,1))
 
 
 def projected(feature):
@@ -226,5 +240,5 @@ if __name__ == '__main__':
     roads()
     aerial()
     save('village', dict(buildings=houses(records), fields=fields, woods=woods(), hedges=hedges(),
-                         near=dem('centre.bil', 4, 181), axis=axis_dem(), far=dem('commune.bil', 30, 241)))
+                         **terrain()))
 

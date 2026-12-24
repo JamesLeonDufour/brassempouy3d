@@ -35,6 +35,12 @@ Le **musée** réunit onze notices. Les boutons et les touches gauche et droite 
 
 Dans **Cadastre**, choisir une couche puis cliquer sur un élément. Rechercher une parcelle avec `AA 78`, `AA0078` ou `40054000AA0078`. La fiche donne la contenance cadastrale de 5 261 m². Choisir « Voir dans le village » pour survoler le secteur. La couche Bâtiments indique si la hauteur est issue de l’IGN ou estimée. Le bouton « Toute la commune » étend le plan aux limites communales.
 
+### Relief de la rue du Musée
+
+Choisir **Relief** à gauche de la maquette. Glisser sur la courbe, utiliser la molette ou, lorsque le curseur a le focus, les flèches du clavier. Cinq boutons permettent d’atteindre directement le départ, Bareit, le [point bas](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/132), la [montée la plus marquée](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/191) et la [place de l’église](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/320). **En hauteur** passe de 1,72 m à 7 m au-dessus du sol. Le lien dans la barre d’adresse enregistre la distance parcourue depuis le départ. Échap ou la croix ramène à la vue précédente.
+
+Sur ce tronçon de 320 m, on descend d’abord depuis le manoir. Du point bas à la place, on gagne 9,66 m en 188 m, soit 5,14 % de pente moyenne. L’écran indique l’altitude du sol et la pente locale sur 30 m. Seul le graphique amplifie les hauteurs. La caméra suit le terrain à échelle réelle. Sans WebGL, la position est indiquée sur le plan. Les [mesures et contrôles croisés](SOURCES.md#relief) précisent les limites du modèle.
+
 ### Évolution du village et de ses abords
 
 Les boutons [Nord](https://jamesleondufour.github.io/brassempouy3d/village/dist/#nord), Bourg et [Sud](https://jamesleondufour.github.io/brassempouy3d/village/dist/#sud) déplacent la caméra 3D ou recentrent les deux photos sur le même secteur. Passer de **Village 3D** à **Évolution** reprend le secteur et les dernières dates choisies dans l’onglet. Revenir à la 3D par le bouton **Village 3D** pour retrouver le secteur de la comparaison.
@@ -64,7 +70,9 @@ Le bouton « Copier le lien » figure dans chaque fiche et en tête du musée. S
 
 Choisir **Jouer** ou ouvrir [le jeu](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu). Une promenade fictive relie sept haltes. On observe les lucarnes à Bareit, on recompose la carte postale rue du Musée, on retrouve des paires à la mairie, on règle l’horloge de l’église, on complète une étiquette au musée, on vise une cible à l’ArchéoParc et on ouvre le carnet des fouilles près de la grotte. Les quatre chiffres gagnés s’affichent dans le carnet.
 
-- Les flèches, ZQSD, WASD ou le joystick déplacent le personnage. Le nord reste en haut. Les points dorés indiquent le chemin. Cliquer sur le petit plan change son échelle.
+- Les flèches, ZQSD, WASD ou le joystick déplacent le personnage dans la direction de la vue. Maintenir Maj avec ZQSD ou WASD pour courir. Les points dorés indiquent le chemin. Le petit plan suit la caméra avec un repère nord. Cliquer dessus change son échelle.
+- En 3D, glisser horizontalement pour tourner à 360° et verticalement pour incliner la vue. Au clavier, maintenir Maj avec les flèches. Zoomer par pincement, à la molette ou avec + et −. La caméra raccourcit sa distance à proximité des façades et tient compte du relief. Certains obstacles proches peuvent encore masquer les bords de la vue.
+- **R** replace la caméra derrière le personnage. **V** alterne entre **Rue**, **Balade** et **Survol**. **L** passe du jour au couchant puis à la nuit. **F** arrête le mouvement, masque les commandes et les traces, et garde la rotation et le zoom. Appuyer à nouveau sur **F** ou Échap pour reprendre.
 - « Suivre » ou E ramène sur le chemin puis conduit à l’activité. « Arrêter » rend la main. À proximité, « Examiner » ou E ouvre l’énigme. C, Échap ou l’emblème ouvrent le carnet. La croix du jeu quitte la partie. Les énigmes incluent des indices et peuvent être retentées.
 - La visée manuelle remplace le défi chronométré. Avec la réduction des animations, le déplacement assisté devient immédiat et la visée manuelle est sélectionnée.
 - Le stockage local du navigateur conserve uniquement le nombre d’étapes terminées sous la clé `brassempouy-carnet-v1`. Une partie reprise repart du début du trajet en cours. Après la septième réussite, « Rejouer » remet le compteur à zéro. Sans stockage, la progression ne persiste pas après le rechargement.
@@ -93,7 +101,7 @@ Le [cadastre Etalab](https://cadastre.data.gouv.fr/datasets/cadastre-etalab) est
 | Commune | 1 | Périmètre administratif du cadastre |
 | Préfixes de section | 1 | Préfixe de la commune |
 
-**IGN, Géoplateforme.** Les couches WFS `BDTOPO_V3:batiment` et `BDTOPO_V3:zone_de_vegetation` fournissent les hauteurs et les zones de végétation. Le service [WMS raster](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) fournit le RGE ALTI® en BIL flottant, les orthophotographies `ORTHOIMAGERY.ORTHOPHOTOS` et `ORTHOIMAGERY.ORTHOPHOTOS.1950-1965`. Les vues du musée couvrent les mêmes 2,2 km que les [66 extraits datés et les trois détails du bourg](SOURCES.md). Consultation des services le 24 décembre 2026. Attribution DGFiP, Etalab et IGN sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+**IGN, Géoplateforme.** Les couches WFS `BDTOPO_V3:batiment` et `BDTOPO_V3:zone_de_vegetation` fournissent les hauteurs et les zones de végétation. Le service [WMS raster](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) fournit le MNT LiDAR HD et le RGE ALTI® en BIL flottant, les orthophotographies `ORTHOIMAGERY.ORTHOPHOTOS` et `ORTHOIMAGERY.ORTHOPHOTOS.1950-1965`. Les vues du musée couvrent les mêmes 2,2 km que les [66 extraits datés et les trois détails du bourg](SOURCES.md). Consultation des services le 24 décembre 2026. Attribution DGFiP, Etalab et IGN sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
 
 **© [contributeurs d’OpenStreetMap](https://www.openstreetmap.org/copyright).** Extrait du 24 décembre 2026, routes, chemins, plans d’eau et stationnements via [l’API cartographique](https://api.openstreetmap.org/api/0.6/map?bbox=-0.749,43.602,-0.657,43.669). Les positions de repères ont aussi été recoupées sur OSM. La base dérivée `dist/data/osm.bin` est distribuée séparément sous [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Les tracés sont simplifiés. Le script de conversion est fourni.
 
@@ -107,12 +115,14 @@ Le [cadastre Etalab](https://cadastre.data.gouv.fr/datasets/cadastre-etalab) est
 | `dist/terrain.js` | Lecture des données, interpolation du relief, textures et implantation des arbres |
 | `dist/maquette.js` | Maillage des volumes, des édifices particuliers et du paysage |
 | `dist/bareit.js` | Manoir, pavillon à passage voûté, jardin et dépendances |
-| `dist/jeu.js`, `jeu.css` | Déplacements, caméra, carnet et sauvegarde |
+| `dist/jeu.js`, `jeu.css`, `camera-jeu.js` | Déplacements, caméra orbitale, carnet et sauvegarde |
+| `dist/pente.js`, `pente.css`, `data/pente.json` | Profil et vues de la rue du Musée |
+| `scripts/profil.py` | Échantillonnage et comparaison des altitudes |
 | `dist/parcours.js`, `enigmes.js` | Personnage 3D, tracés, collisions et activités |
 | `scripts/toitures.py` | Squelettes droits, triangulation contrainte et contrôle des surfaces |
 | `scripts/test-jeu.mjs` | Partie complète sur DOM simulé |
 | `scripts/test-liens.mjs` | Liens directs et changements de vue sans rechargement sur DOM simulé |
-| `dist/rendu.js` | Projection, shaders WebGL, ombres et filtrage des bois hors champ |
+| `dist/rendu.js` | Projection, shaders WebGL, ambiances lumineuses, ombres et filtrage du terrain, des maisons et des bois hors champ |
 | `dist/evolution.js`, `evolution.css` | Frise, curseur de comparaison, lecture, zoom synchronisé et liens datés |
 | `scripts/epoques.py` | Vérification des dates de vol, téléchargement des 66 images de 22 millésimes et des trois extraits plus détaillés |
 | `dist/plan.js` | Cadastre Canvas 2D, recherche et sélection |
@@ -120,13 +130,22 @@ Le [cadastre Etalab](https://cadastre.data.gouv.fr/datasets/cadastre-etalab) est
 | `scripts/archives.py` | Téléchargement des vues existantes et de leurs miniatures |
 | `scripts/verifier.mjs` | Tests reproductibles sur le site livré |
 
-Le premier chargement représente environ **473 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 29 ko de code et de styles à la demande. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. Le comparateur charge son code (15 ko) à l’ouverture. Il ne demande que les bandes visibles des dates sélectionnées et anticipe la date suivante en lecture automatique. Chaque bande en noir et blanc pèse environ 2 à 2,37 Mo. Chaque bande satellite pèse moins de 80 ko. Au dézoom maximal, une comparaison charge les trois bandes de chacune des deux dates. Au zoom, un extrait du centre plus détaillé peut être chargé pour 2018, 2021 et 2024. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 29,52 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
+Le premier chargement représente environ **483 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 47 ko de code et de styles à la demande. Le profil de la rue ajoute environ 11 ko à son ouverture. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. Le comparateur charge son code (15 ko) à l’ouverture. Il ne demande que les bandes visibles des dates sélectionnées et anticipe la date suivante en lecture automatique. Chaque bande en noir et blanc pèse environ 2 à 2,37 Mo. Chaque bande satellite pèse moins de 80 ko. Au dézoom maximal, une comparaison charge les trois bandes de chacune des deux dates. Au zoom, un extrait du centre plus détaillé peut être chargé pour 2018, 2021 et 2024. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 29,56 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
 
-Le rendu ne dépend d’aucune bibliothèque 3D externe. Les surfaces sont construites au lancement. Les sommets utilisent 16 octets par position et couleur. Deux cartes d’ombres sont calculées au démarrage, l’une pour le bourg et l’autre pour l’ensemble de l’axe nord-sud. Les arbres sont regroupés par secteurs de 300 m pour ignorer ceux hors champ. Le rendu se fait pendant les transitions et en réponse aux interactions, avec une limite de 2,95 millions de pixels. La préférence système de réduction des animations supprime les vols de caméra.
+Le rendu ne dépend d’aucune bibliothèque 3D externe. Les surfaces sont construites au lancement. Les sommets utilisent 16 octets par position et couleur. Deux cartes d’ombres sont calculées au démarrage, l’une pour le bourg et l’autre pour l’ensemble de l’axe nord-sud. Pour réduire le travail de la carte graphique, le moteur écarte les portions de terrain et les constructions hors du champ de la caméra. Les arbres sont regroupés par secteurs de 300 m. Le rendu se fait pendant les transitions et en réponse aux interactions, avec une limite de 2,95 millions de pixels. La préférence système de réduction des animations supprime les vols de caméra.
 
-Le repère métrique local a pour origine 43,6344° N et 0,6947° O. Les abscisses croissent vers l’est, les ordonnées géographiques locales Z vers le sud. La conversion locale utilise 80 700 m par degré de longitude et 111 111 m par degré de latitude. L’axe Y vertical est exprimé par rapport à 124 m. Le relief RGE ALTI® est lissé puis échantillonné tous les 4 m sur les 720 m centraux, tous les 6 m sur 960 × 2 220 m autour du village et tous les 30 m sur 7,2 km. La grille intermédiaire `axis` comporte 371 lignes de 161 valeurs. Chaque ligne commence par une altitude suivie de différences successives. Les changements de résolution sont progressifs. Ces choix conviennent à la visualisation communale.
+Le repère métrique local a pour origine 43,6344° N et 0,6947° O. Les abscisses croissent vers l’est, les ordonnées géographiques locales Z vers le sud. La conversion locale utilise 80 700 m par degré de longitude et 111 111 m par degré de latitude. L’axe Y vertical est exprimé par rapport à 124 m. Les quatre grilles de terrain se raccordent par interpolation.
 
-Les fichiers `.bin` contiennent du JSON UTF-8 compressé en gzip. Les contours cadastraux et OSM alternent X et Z en décimètres. Les champs et bois de la maquette utilisent le mètre. Les altitudes sont en cinquièmes de mètre. Une entrée de `buildings` contient l’index de l’empreinte, la hauteur en décimètres, l’orientation en milliradians, le contour, un indicateur de provenance IGN, la toiture, les deux altitudes de toit en décimètres relatifs et la catégorie d’usage (0 par défaut, 1 agricole ou industriel, 2 construction légère). Une toiture contient les triplets X, Z et distance au contour en centimètres des nœuds intérieurs, les indices des triangles et les paires d’indices des arêtes. Les sommets de bord précèdent les nœuds intérieurs. Le calcul de secours triangule à plat si le squelette reste invalide après une seconde tentative. Aucune des 556 empreintes de cette version n’a nécessité ce repli.
+| Grille | Source | Taille | Pas horizontal | Unité de stockage des hauteurs |
+| --- | --- | --- | --- | --- |
+| `street` · rue du Musée | LiDAR HD | 97 × 337 | 1 m | 2 cm |
+| `near` · bourg | LiDAR HD lissé | 181 × 181 | 4 m | 10 cm |
+| `axis` · axe nord-sud | LiDAR HD lissé | 161 × 371 | 6 m | 20 cm |
+| `far` · alentours | RGE ALTI® lissé | 241 × 241 | 30 m | 20 cm |
+
+Ces unités décrivent le codage des mesures. Chaque ligne commence par une altitude suivie de différences successives. Les changements de résolution sont progressifs. Ces choix conviennent à la visualisation communale.
+
+Les fichiers `.bin` contiennent du JSON UTF-8 compressé en gzip. Les contours cadastraux et OSM alternent X et Z en décimètres. Les champs et bois de la maquette utilisent le mètre. Chaque ligne du fichier distinct `pente.json` contient X, Z et les deux altitudes absolues LiDAR HD et RGE ALTI®, en centimètres. Une entrée de `buildings` contient l’index de l’empreinte, la hauteur en décimètres, l’orientation en milliradians, le contour, un indicateur de provenance IGN, la toiture, les deux altitudes de toit en décimètres relatifs et la catégorie d’usage (0 par défaut, 1 agricole ou industriel, 2 construction légère). Une toiture contient les triplets X, Z et distance au contour en centimètres des nœuds intérieurs, les indices des triangles et les paires d’indices des arêtes. Les sommets de bord précèdent les nœuds intérieurs. Le calcul de secours triangule à plat si le squelette reste invalide après une seconde tentative. Aucune des 556 empreintes de cette version n’a nécessité ce repli.
 
 ## Reproduire et actualiser les données
 
@@ -136,11 +155,12 @@ La génération des données est facultative. Les ressources déjà produites so
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/donnees.py
+.\.venv\Scripts\python.exe scripts/profil.py
 .\.venv\Scripts\python.exe scripts/archives.py
 .\.venv\Scripts\python.exe scripts/epoques.py
 ```
 
-Les réponses intermédiaires sont mises en cache dans `.cache/`, hors publication. Pour interroger à nouveau les services, renommer ce répertoire avant de relancer. Le script des archives conserve les photos déjà présentes. Celui des époques vérifie les graphes de mosaïquage et conserve les extractions existantes dans `dist/data/epoques/`. Pour actualiser une date, sauvegarder et déplacer ses trois bandes et son éventuel extrait détaillé avant de relancer le script. Pour remplacer un cliché du musée, sauvegarder et déplacer le fichier et sa miniature. Les services IGN et OSM évoluent, de sorte qu’un nouveau téléchargement peut changer les résultats.
+Le script `profil.py` reconstitue le tracé OSM et interroge les deux modèles de l’IGN tous les 2 m. L’option `--comparer` ajoute les contrôles Open Topo Data et Open-Meteo tous les 20 m. Les réponses intermédiaires sont mises en cache dans `.cache/`, hors publication. Pour interroger à nouveau les services, renommer ce répertoire avant de relancer. Le script des archives conserve les photos déjà présentes. Celui des époques vérifie les graphes de mosaïquage et conserve les extractions existantes dans `dist/data/epoques/`. Pour actualiser une date, sauvegarder et déplacer ses trois bandes et son éventuel extrait détaillé avant de relancer le script. Pour remplacer un cliché du musée, sauvegarder et déplacer le fichier et sa miniature. Les services IGN et OSM évoluent, de sorte qu’un nouveau téléchargement peut changer les résultats.
 
 Pour un nouveau millésime cadastral, actualiser la constante `CAD`, renouveler le cache et contrôler sur le plan les indices 44 à 47, 136, 137 et 145 avant d’adapter les exceptions de `maquette.js` et `plan.js`. Les numéros d’ordre des bâtiments sont propres à cette extraction. Reporter les nouveaux comptes, les dates et les sources dans les tests, les crédits et cette documentation.
 
@@ -153,7 +173,7 @@ node scripts/verifier.mjs
 Get-ChildItem dist/*.js | ForEach-Object { node --check $_.FullName }
 ```
 
-Le test vérifie les huit effectifs, l’unicité des références parcellaires, AA 78 et AA 98, les maillages de toit, les trajets du jeu, les 436 hauteurs, les trois grilles de relief, les 66 bandes et les trois zooms, les coordonnées du maillage, la projection de la flèche sur trois formats, les photos et le budget de chargement initial. Il ne remplace pas un essai graphique.
+Le test vérifie les huit effectifs, l’unicité des références parcellaires, AA 78 et AA 98, les maillages de toit, les trajets du jeu, les 436 hauteurs, les quatre grilles de relief, les 161 points du profil, 560 positions de caméra en jeu, les 66 bandes et les trois zooms, les coordonnées du maillage, la projection de la flèche sur trois formats, les photos et le budget de chargement initial. Il ne remplace pas un essai graphique.
 
 Pour la recette manuelle, passer du nord au sud dans les deux séries, dézoomer jusqu’à voir les trois secteurs et vérifier les raccords en glissant. Vérifier le bourg, la rotation, les six vues, les sept étapes guidées, les trois ambiances, la galerie et le curseur avant/après. Essayer une recherche correcte puis une référence absente. Sélectionner une parcelle au clic, revenir en 3D, redimensionner la fenêtre et essayer une largeur de 390 pixels.
 
@@ -166,7 +186,7 @@ node scripts/test-jeu.mjs
 node scripts/test-liens.mjs
 ```
 
-[GitHub Pages](https://jamesleondufour.github.io/brassempouy3d/) publie la racine de la branche `main`. Le point d’entrée redirige vers `village/dist/` en conservant les raccourcis `#nord`, `#sud`, `#bareit`, `#evolution` et `#jeu`. Contrôler le déploiement après chaque envoi.
+[GitHub Pages](https://jamesleondufour.github.io/brassempouy3d/) publie la racine de la branche `main`. Le point d’entrée redirige vers `village/dist/` en conservant les raccourcis `#nord`, `#sud`, `#bareit`, `#evolution`, `#pente/191` et `#jeu`. Contrôler le déploiement après chaque envoi.
 
 Pour un autre hébergement, déposer **le contenu de `dist/`** à la racine d’un serveur statique en conservant ses sous-dossiers. Servir les modules en JavaScript et les `.bin` en binaire sans déclarer leur compression interne comme `Content-Encoding: gzip`. Le code décompresse lui-même cette couche. Le fichier `.openai/hosting.json` identifie le déploiement privé Sites. Ne pas exposer `.cache/` ou le dossier de travail complet.
 

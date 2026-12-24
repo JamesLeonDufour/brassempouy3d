@@ -49,6 +49,7 @@ export const sources=[
  ['https://services.darkou.fr/amopa40/bal/bal-38.pdf#page=8','AMOPA Landes'],
  ['https://cadastre.data.gouv.fr/datasets/cadastre-etalab','DGFiP et Etalab, cadastre de septembre 2026'],
  ['https://geoservices.ign.fr/','IGN, BD TOPO®, RGE ALTI® et vues aériennes'],
+ ['https://www.data.gouv.fr/datasets/mnt-lidar-hd','IGN, terrain LiDAR HD et profil de la rue du Musée'],
  ['https://www.openstreetmap.org/copyright','© les contributeurs d’OpenStreetMap, ODbL'],
  ['https://www.etalab.gouv.fr/licence-ouverte-open-licence/','Licence Ouverte 2.0'],
  ['https://www.bareit.fr/','Manoir de Bareit · Histoire et photographies du domaine'],

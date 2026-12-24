@@ -161,3 +161,7 @@
  #districts button{width:47px;height:34px;font-size:.735rem}
  #districts svg{display:none}
 }
+#districts #slope{background:#e8ebdd}
+#districts #slope:hover{background:#ffdf91}
+.time-mode #slope,.climbing header,.climbing footer,.climbing #districts,.climbing #controls,.climbing #pins{display:none}
+#grade{position:absolute;inset:0;z-index:2;touch-action:none}

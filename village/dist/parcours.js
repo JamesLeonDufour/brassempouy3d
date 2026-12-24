@@ -37,11 +37,15 @@ export function nearest(pos,path){
   }
   return {point,index,gap:best}
 }
-export function barriers(data){
-  const rings=data.buildings.map(b=>{
+export function buildings(data,alt){
+  return data.buildings.map(b=>{
     const p=b[3],xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2)
-    return {p,x0:Math.min(...xs)/10,x1:Math.max(...xs)/10,z0:Math.min(...zs)/10,z1:Math.max(...zs)/10}
+    const top=alt?Math.max(alt(p[0]/10,p[1]/10)+b[1]/10+1.25,b[7]!=null?b[7]/10:-Infinity):0
+    return {p,top,x0:Math.min(...xs)/10,x1:Math.max(...xs)/10,z0:Math.min(...zs)/10,z1:Math.max(...zs)/10}
   }).filter(b=>b.x1>=-460&&b.x0<=460&&b.z1>=-1065&&b.z0<=1130)
+}
+
+export function barriers(data,rings=buildings(data)){
   return ([x,z])=>{
     if(x< -1000)return Math.abs(x+1932)>13||z>579||z<554
     if(Math.abs(x)>460||z< -1065||z>1130)return true
@@ -58,40 +62,98 @@ export function barriers(data){
   }
 }
 
-// Petit personnage avec chapeau, sac, écharpe et animation de marche.
-export function explorer({point,box,frustum,face,alt},pos,yaw,phase,goal){
-  const [x,z]=pos,Y=alt(x,z)+.06
-  const bounce=.062*Math.abs(Math.sin(phase))
+// Marche articulée. Les chaussures suivent l’altitude locale et la foulée suit la distance.
+export function explorer({point,box,frustum,face,alt},pos,yaw,phase,goal,walking=0,night=false){
+  const [x,z]=pos,Y=alt(x,z)+.022
+  const bounce=.045*walking*Math.abs(Math.sin(phase))
   const p=(u,y,v)=>point(x,z,yaw,u,Y+y+bounce,v)
   function b(u,y,v,w,h,d,c){
     const [X,H,Z]=p(u,y,v)
     box(X,Z,H,w,d,h,c,yaw)
   }
-  const leather=0x633f2b,skin=0xeaa576
+  // Sections elliptiques superposées, également utilisées pour les articulations.
+  function shape(sections,col,n=10){
+    let prev
+    for(const [u,y,v,w,d] of sections){
+      const ring=Array.from({length:n},(_,i)=>{
+        const a=(i+.5)*2*Math.PI/n
+        return p(u+w*Math.cos(a),y,v+d*Math.sin(a))
+      })
+      if(prev)for(let i=0;i<n;i++){
+        const j=(i+1)%n
+        face([prev[i],ring[i],ring[j],prev[j]],col)
+      }
+      else face(ring,col)
+      prev=ring
+    }
+    face(prev,col,1,1,true)
+  }
+  const leather=0x613c29,skin=0xf1ad78,boots=0x794329,pants=0x315165
+  const coat=0xf59a25,trim=0xffc149,hair=0x493027,scarf=0xd33828
   for(const i of [-1,1]){
-    const f=i*Math.sin(phase)
-    b(.136*i,.14+.082*f,.16*f,.19,.54,.22,0x345561)
-    b(.136*i,.082*f,.16*f-.046,.22,.19,.34,leather)
-    b(.318*i,.79,-.17*f,.159,.39,.2,0xf2ab38)
-    b(.318*i,.69,-.21*f,.149,.16,.17,skin)
+    const f=i*walking*Math.sin(phase),lift=.155*walking*Math.max(0,-i*Math.cos(phase))
+    const foot=.315*f,knee=.16*f-lift*.77,u=.125*i
+    const [X,,Z]=p(u,0,foot)
+    const floor=lift+alt(X,Z)-Y-.012-bounce
+    shape([[u,floor+.12,foot,.092,.097],[u,.39+lift*.32,knee,.1,.118],[u,.76,0,.117,.141]],pants,8)
+    b(u,floor,foot-.045,.21,.057,.342,0x382d29)
+    shape([[u,floor+.04,foot-.042,.117,.18],[u,floor+.13,foot-.042,.118,.176],[u,floor+.21,foot,.098,.106]],boots,8)
+    b(u,floor+.17,foot,.198,.042,.218,leather)
+    const arm=i*.292,wrist=-.318*f-.058
+    shape([[arm,.79,wrist,.081,.083],[i*.326,.94,-.157*f,.094,.1],[i*.251,1.204,0,.103,.119],[i*.227,1.24,0,.064,.071]],coat,8)
+    shape([[arm,.758,wrist,.082,.084],[arm,.83,wrist,.089,.094]],trim,8)
+    shape([[arm,.65,wrist,.053,.066],[arm,.703,wrist,.08,.092],[arm,.788,wrist,.067,.074]],skin,8)
   }
-  b(0,.57,0,.49,.66,.33,0xe79027)
-  b(0,.62,.22,.45,.54,.24,0x75412b)
-  b(0,.88,.25,.49,.23,.26,0xb56837)
-  b(0,.84,.39,.11,.14,.035,0xf3be65)
-  b(0,1.1,0,.56,.16,.46,0xca3126)
-  b(.2,.82,.39,.13,.43,.06,0xbf3028)
-  b(0,1.23,0,.49,.47,.45,skin)
-  b(0,1.28,.165,.53,.42,.23,0x502f24)
-  for(const i of [-1,1])b(.11*i,1.43,-.23,.054,.072,.02,0x352d2b)
-  for(const [dy,l,r,h,c] of [[1.63,.47,.46,.075,0xffcb70],[1.7,.32,.26,.23,0xf3bb61],[1.71,.33,.31,.091,leather]])
-    frustum(x,z,Y+bounce+dy,l,r,h,12,c,yaw)
-  // Anneau doré au sol et petit losange à collecter.
+  shape([[0,.59,0,.235,.151],[0,.74,0,.249,.174]],pants)
+  shape([[0,.68,0,.287,.199],[0,.86,0,.258,.174],[0,1.16,0,.3,.202],[0,1.273,0,.185,.126]],coat,12)
+  b(0,.70,-.19,.03,.49,.028,0xce6715)
+  for(const i of [-1,1]){
+    b(i*.156,.753,-.155,.145,.116,.053,0xe68c23)
+    b(i*.156,.849,-.162,.154,.04,.064,trim)
+    b(i*.19,.949,-.153,.063,.286,.07,leather)
+    b(i*.19,1.02,-.197,.076,.067,.02,0xffd675)
+    b(i*.186,1.191,.02,.07,.058,.365,leather)
+  }
+  // Sac en cuir, rabat, boucles et couverture roulée.
+  b(0,.712,.201,.446,.423,.216,leather)
+  b(0,.737,.232,.419,.377,.213,0xa55d33)
+  b(0,.964,.25,.455,.153,.219,0xc17a40)
+  for(const i of [-1,1]){
+    b(.131*i,.795,.345,.051,.3,.044,leather)
+    b(.131*i,.884,.374,.071,.061,.03,0xffca65)
+  }
+  b(0,1.112,.233,.532,.108,.146,0x48796b)
+  for(const i of [-1,1])b(.142*i,1.107,.23,.043,.125,.153,leather)
+  shape([[.219,.884,.36+.046*walking*Math.sin(phase),.067,.03],[.237,1.12,.286,.073,.04],[.111,1.264,.138,.085,.062]],scarf,6)
+  shape([[0,1.172,0,.232,.225],[0,1.252,0,.303,.266],[0,1.316,0,.234,.224]],scarf,12)
+  shape([[0,1.283,-.044,.156,.174],[0,1.385,-.024,.252,.232],[0,1.585,0,.252,.223],[0,1.73,0,.188,.18]],skin,14)
+  shape([[0,1.302,.115,.188,.136],[0,1.46,.105,.27,.169],[0,1.698,.049,.283,.216]],hair,12)
+  for(const i of [-1,1]){
+    shape([[.236*i,1.367,0,.04,.047],[.246*i,1.432,0,.06,.073],[.239*i,1.484,0,.045,.055]],skin,8)
+    b(.104*i,1.439,-.239,.046,.069,.023,0x302728)
+    b(.104*i,1.481,-.254,.016,.018,.01,0xfff9dd)
+    b(.109*i,1.534,-.223,.084,.023,.02,hair)
+    b(.228*i,1.479,-.074,.042,.163,.091,hair)
+  }
+  b(0,1.406,-.251,.061,.056,.052,0xe29765)
+  b(0,1.35,-.246,.077,.015,.013,0x8c4436)
+  // Chapeau de feutre et ruban.
+  for(const [dy,l,r,h,c] of [[1.608,.437,.456,.042,0xa76130],[1.65,.46,.324,.049,0xffcf78],
+    [1.681,.331,.257,.231,0xf5b754],[1.703,.335,.315,.081,leather],[1.912,.257,.216,.021,0xffcb69]])
+    frustum(x,z,Y+bounce+dy,l,r,h,18,c,yaw)
+  b(.23,1.712,.223,.071,.069,.046,0xeab256)
+  if(night){
+    const [X,H,Z]=p(.168,.73,-.235)
+    frustum(X,Z,H,.043,.043,.092,8,0xffeb9b,0,6)
+    for(const dy of [-.012,.092])frustum(X,Z,H+dy,.057,.057,.016,8,leather)
+  }
+  if(!goal)return
   const [gx,gz]=goal,y=alt(gx,gz)
-  for(let i=0;i<24;i++){
-    const a=i*Math.PI/12
-    box(gx+1.24*Math.cos(a),gz+1.24*Math.sin(a),y+.08,.12,.32,.14,0xffcf45,-a)
+  for(let i=0;i<28;i++){
+    const a=i*Math.PI/14,X=gx+1.24*Math.cos(a),Z=gz+1.24*Math.sin(a)
+    box(X,Z,alt(X,Z)+.052,.101,.251,.075,0xffcf45,-a,6)
   }
-  frustum(gx,gz,y+.62,0,.49,.64,5,0xffad29)
-  frustum(gx,gz,y+1.26,.49,.01,.64,5,0xffde61)
+  if(distance(pos,goal)<1.55)return
+  frustum(gx,gz,y+.62,0,.41,.62,6,0xffab29,0,6)
+  frustum(gx,gz,y+1.24,.41,.01,.62,6,0xffe985,0,6)
 }

@@ -10,11 +10,11 @@ const lessMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const closeButton='<button class="round close" aria-label="Fermer">'+icon('close')+'</button>'
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
 const startData=Promise.all([dataset('village'),dataset('osm')])
-let game,world,starting=false
+let game,world,grade,starting=false
 const placeKeys=['','eglise','musee','archeoparc','grottes','mairie','bareit']
 const manorAngles={rue:'street',cour:'yard',porche:'arch'}
 let sceneKey='',parcelKey='',navigation=0,comparison,timeKey='evolution',timeRequest=0
-const districtButtons=[...document.querySelectorAll('#districts button')]
+const districtButtons=[...document.querySelectorAll('#districts [data-sector]')]
 function markSector(key){
   const area=key==='nord'||key==='sud'?key:key==='grottes'?null:'bourg'
   for(const btn of districtButtons)btn.setAttribute('aria-pressed',String(btn.dataset.sector===area))
@@ -40,6 +40,7 @@ function exploreSector(key,ms){
        d:mobile()?1410:1040,lift:6},ms)
 }
 function syncAddress(){
+  if(grade)return
   if(mode!=='time')markSector(sceneKey)
   const photo=modal.open&&modal.classList.contains('gallery')
   const key=mode==='game'?'jeu':photo?'archives/'+(photoIndex+1):
@@ -63,12 +64,14 @@ async function followAddress(){
   const [key,arg='',other='',focus='']=location.hash.slice(1).toLowerCase().split('/')
   if(key==='jeu'&&game)return
   game?.quit()
+  grade?.close()
   modal.close()
   closeStory()
   if(key==='evolution'){await openTimeline(arg,other,focus);return}
   if(key==='nord'||key==='sud'){exploreSector(key,0);return}
   if(mode==='time')closeTimeline()
   if(key==='jeu'){await startGame();return}
+  if(key==='pente'){await showProfile(arg);return}
   if(key==='cadastre'){
     await switchMode(true)
     if(navigation===id&&mode==='cad'&&/^[a-z0-9]{2,20}$/.test(arg))map.find(arg)
@@ -183,13 +186,15 @@ function render(){
   if(onPlan){
     const view=map.draw(camera,w,h,dpr,mode==='cad')
     drawScale(view.focal/camera.d)
+    if(grade)return
     if(game)game.overlay(view,w,h)
     else if(mode!=='cad')placePins(view,w,h)
     projectionNow=view
     return
   }
   projectionNow=projection(camera,alt,w,h)
-  draw(projectionNow,game?0:light,w,h,game?Math.min(dpr,1.15):dpr,game?.actor)
+  draw(projectionNow,game?.light??light,w,h,game?Math.min(dpr,1.4):dpr,game?.actor)
+  if(grade)return
   if(game){game.overlay(projectionNow,w,h);return}
   placePins(projectionNow,w,h)
   $('needle').setAttribute('transform','rotate('+(camera.yaw*180/Math.PI)+' 25 25)')
@@ -364,7 +369,8 @@ function help(sourcesOnly=false){
     <li>Pour partager une vue ou une photo, ouvrez la fiche et choisissez « Copier le lien ». Vous pouvez aussi copier l’adresse d’une parcelle après sa sélection.</li></ul>`
   displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
     <h3>Évolution du village</h3><p>Déplacez le curseur du bas pour changer la date ou lancez la lecture. Déplacez la ligne verticale pour comparer deux clichés et choisissez les dates en haut de chaque côté. Décochez « Comparer » pour voir une seule image. Glissez vers le haut ou le bas pour parcourir les 2,2 km de vues continues. Les flèches haut et bas déplacent aussi la carte. Les vols aériens de l’IGN et les images satellites SPOT sont deux séries distinctes. Les années sans couverture sont omises et les écarts entre les repères ne sont pas proportionnels au temps.</p>
-    <h3>Le carnet de la Dame</h3><p>Choisissez Jouer pour vous déplacer à pied et résoudre sept énigmes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
+    <h3>Relief</h3><p>Glissez le curseur du profil pour avancer rue du Musée. La pente est calculée sur 30 m. Seul le graphique amplifie les hauteurs. La 3D garde la même échelle dans les trois directions.</p>
+    <h3>Le carnet de la Dame</h3><p>Suivez les traces dorées et résolvez les sept énigmes. Avancez avec le joystick, ZQSD ou les flèches. Glissez pour tourner autour du personnage. Pincez pour zoomer. R recentre, V change la vue et F masque les commandes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
     <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
     <p>Les paysages utilisent les données IGN et cadastrales sous Licence Ouverte 2.0. Les tracés de voirie sont issus d’OpenStreetMap.</p>
     <h3>Photographies</h3><ul>${photos.map(p=>'<li>'+p[1]+' · '+credit(p)+'</li>').join('')}</ul>
@@ -419,7 +425,7 @@ function input(el) {
   let moved=0
   el.oncontextmenu=e=>e.preventDefault()
   el.onpointerdown=e=>{
-    if(game)return
+    if(game||grade)return
     stop()
     moved=0
     pointers.set(e.pointerId,[e.clientX,e.clientY])
@@ -447,7 +453,7 @@ function input(el) {
   el.onpointercancel=e=>pointers.delete(e.pointerId)
   el.onwheel=e=>{
     e.preventDefault()
-    if(game)return
+    if(game||grade)return
     const old=camera.d
     zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===1?.035:.00135),-.45,.45)))
     if(mode==='cad')pan((e.clientX-el.clientWidth/2)*(1-old/camera.d),(e.clientY-el.clientHeight/2)*(1-old/camera.d))
@@ -486,7 +492,7 @@ async function startGame(){
       syncAddress()
       $('game').focus()
       invalidate()
-    })
+    },light)
     invalidate()
   }catch(e){
     console.error(e)
@@ -497,7 +503,28 @@ async function startGame(){
     notify('Impossible de lancer le jeu. Actualisez la page.')
   }finally{starting=false}
 }
+async function showProfile(arg){
+  const id=++navigation
+  if(mode==='cad')await switchMode(false)
+  stop()
+  const prior=camera
+  try{
+    const {profile}=await import('./pente.js')
+    const rows=await (await fetch('./data/pente.json')).json()
+    if(id!==navigation||game||mode!=='explore'||modal.open||!rows)return
+    stop()
+    closeStory()
+    grade=profile($('grade'),rows,arg,Boolean(draw),opts=>{camera=opts;invalidate()},()=>{
+      grade=null
+      camera=prior
+      syncAddress()
+      invalidate()
+      $('slope').focus()
+    })
+  }catch(error){console.error(error);notify('Le profil de la rue est indisponible.')}
+}
 function actions(){
+  $('slope').onclick=()=>showProfile()
   $('game').onclick=startGame
   input(canvas)
   input(plan)
@@ -540,6 +567,7 @@ function actions(){
   }
   addEventListener('resize',invalidate)
   addEventListener('keydown',e=>{
+    if(grade){if(!modal.open&&e.key==='Escape')grade.close();return}
     if(game||mode==='time'&&!modal.open)return
     if(e.key==='Escape'&&!modal.open&&mode==='cad'){switchMode(false);return}
     if(e.target.matches('input,select,textarea')||e.ctrlKey||e.altKey||e.metaKey)return

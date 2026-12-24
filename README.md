@@ -4,6 +4,12 @@ Une visite interactive de Brassempouy, dans les Landes. Survolez les 556 bâtime
 
 [Visiter le village](https://jamesleondufour.github.io/brassempouy3d/) · [Voir le manoir AA 98](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit) · [Jouer](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu)
 
+## La montée vers l’église
+
+Ouvrir [le point bas de la rue du Musée](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/132) et avancer sur le graphique jusqu’au clocher. La rue gagne 9,66 m en 188 m, soit 5,1 % en moyenne. [Les 30 m les plus raides](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/191) atteignent 6,8 %. Le terrain 3D conserve les proportions du [modèle LiDAR HD de l’IGN](village/SOURCES.md#relief).
+
+Dans [le jeu](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu), faire glisser la vue pour tourner autour du personnage. **R** revient derrière lui, **V** alterne entre rue, balade et survol. **F** masque les commandes et **L** change la lumière.
+
 ## Du nord au sud
 
 La maquette détaillée et les 22 vues datées couvrent environ 2,2 km du nord au sud sur 920 m de large. Choisir **Nord**, **Bourg** ou **Sud** à gauche. Le secteur sélectionné reste le même quand on passe de la 3D aux images. Le bouton **−** du comparateur permet de voir les trois secteurs à la fois.

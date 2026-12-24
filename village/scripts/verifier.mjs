@@ -3,10 +3,12 @@ import { readFileSync, statSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
 import {aerial,orbit,picture,selection,bands} from '../dist/evolution.js'
-import {stages,route,distance,nearest,barriers} from '../dist/parcours.js'
+import {read,slope} from '../dist/pente.js'
+import {direction,sight} from '../dist/camera-jeu.js'
+import {stages,route,distance,nearest,barriers,buildings} from '../dist/parcours.js'
 import { makeVillage } from '../dist/maquette.js'
 import { relief } from '../dist/terrain.js'
-import { projection } from '../dist/rendu.js'
+import { projection,drawVisible } from '../dist/rendu.js'
 import { photos, places, tour } from '../dist/contenu.js'
 
 const file = name => new URL('../dist/'+name, import.meta.url)
@@ -23,6 +25,7 @@ assert.equal(new Set(cad.parcelles.map(([p])=>p.id)).size,954)
 assert.equal(cad.parcelles.find(([p])=>p.id==='40054000AA0078')[0].contenance,5261)
 assert.ok(roads.length>200)
 assert.equal(data.near.length,181**2)
+assert.equal(data.street.length,97*337)
 assert.equal(data.far.length,241**2)
 assert.equal(data.axis.length,161*371)
 assert.ok(data.hedges.length>0&&data.hedges.every(i=>Number.isInteger(i)&&i>=0))
@@ -56,6 +59,15 @@ for(let i=0;i<stages.length;i++){
   }
 }
 const alt=relief(data)
+const profile=JSON.parse(readFileSync(file('data/pente.json')))
+assert.equal(profile.length,161)
+assert.equal(read(profile,132)[2],115.14)
+assert.equal(read(profile,320)[2],124.8)
+assert.ok(Math.abs(slope(profile,191)-6.8333)<.001)
+for(const [x,z,height,check] of profile){
+  assert.ok(Math.abs(alt(x/100,z/100)+124-height/100)<.06)
+  assert.ok(Math.abs(check-height)<95)
+}
 for(const z of [-1002,-714,732,1080]){
   const i=(z+1080)/6*161
   const height=data.axis.slice(i,i+81).reduce((a,b)=>a+b,0)*.2-124
@@ -66,9 +78,66 @@ for(const z of [-1066,1131])assert.ok(blocked([0,z]))
 const model=makeVillage(data,alt,[[100,2,7,0],[-1920,556,8,1],[1900,880,9,0]])
 const floats=new Float32Array(model.vertices.buffer,0,model.vertices.byteLength/4)
 assert.equal(floats.length%12,0)
+// Contrôler aussi les triangles réellement envoyés à WebGL, par interpolation
+// barycentrique sur les faces du terrain au pas de 1 m.
+const deltas=[]
+for(const [X,Z,H] of profile){
+  const x=X/100,z=Z/100
+  let height
+  for(let i=0;i<floats.length;i+=12){
+    const dx=x-floats[i],dz=z-floats[i+2]
+    if(Math.abs(dx)>1||Math.abs(dz)>1||model.vertices[i*4+15]!==0)continue
+    const a=floats[i+4]-floats[i],b=floats[i+6]-floats[i+2],c=floats[i+8]-floats[i],d=floats[i+10]-floats[i+2]
+    const det=a*d-b*c,la=(dx*d-dz*c)/det,lb=(dz*a-dx*b)/det
+    if(la>=0&&lb>=0&&la+lb<=1.00001){
+      height=124+(1-la-lb)*floats[i+1]+la*floats[i+5]+lb*floats[i+9]
+      break
+    }
+  }
+  deltas.push(Math.abs(height-H/100))
+}
+const worst=Math.max(...deltas)
+assert.ok(worst<.06, 'Profil des triangles du terrain')
+console.log('Écart maximal des triangles au profil LiDAR sur',deltas.length,'points :',(worst*100).toFixed(2),'cm.')
 for(let i=0;i<floats.length;i+=4)assert.ok(Number.isFinite(floats[i]+floats[i+1]+floats[i+2]))
 assert.ok(model.shadowEnd<=floats.length/4 && model.shadowEnd>=model.forestStart)
 assert.ok(model.shadowEnd<=model.outerShadowEnd&&model.outerShadowEnd<=floats.length/4)
+assert.equal(model.chunks[0].first,0)
+assert.equal(model.chunks.at(-1).end,model.forestStart)
+for(const [i,p] of model.chunks.entries()){
+  if(i)assert.equal(p.first,model.chunks[i-1].end)
+  assert.ok(p.end>p.first&&p.r>0&&p.first%3===0&&p.end%3===0)
+}
+// Vérifier les directions, l’évitement et les limites de cadrage sur chaque itinéraire.
+const house={p:[-20,80,20,80,20,120,-20,120],x0:-2,x1:2,z0:8,z1:12,top:10}
+assert.ok(sight([0,0],0,0,15,()=>0,[house]).d<8)
+assert.equal(sight([0,0],Math.PI,0,15,()=>0,[house]).d,15)
+const walls=buildings(data,alt)
+let tested=0,drawn=0
+for(let i=0;i<stages.length;i++){
+  const [x,z]=route(i)[0]
+  for(let turn=0;turn<16;turn++){
+    const yaw=turn*Math.PI/8
+    for(const [pitch,d] of [[-.085,5.5],[.065,7.6],[.26,13.2],[.97,34],[1.42,50]]){
+      const cam=sight([x,z],yaw,pitch,d,alt,walls)
+      assert.ok(cam.d>=5.5&&cam.d<=d)
+      const view=projection(cam,alt,1366,768)
+      const [u,v]=view.project(x,alt(x,z),z)
+      assert.ok(Math.abs(u-683)<.001&&v<690)
+      const [dx,dz]=direction(0,-1,yaw)
+      const [U,V]=view.project(x+dx,alt(x,z)+cam.lift,z+dz)
+      assert.ok(Math.abs(U-683)<.001&&V<384+25)
+      let last=0,count=0
+      drawVisible(model.chunks,view,1366,768,(start,size)=>{
+        assert.ok(start>=last&&size>0&&start+size<=model.forestStart)
+        last=start+size;count+=size
+      })
+      assert.ok(count>0)
+      drawn+=count;tested++
+    }
+  }
+}
+console.log(tested,'cadrages. Sol et bâti envoyés au GPU en moyenne',Math.round(100*drawn/tested/model.forestStart),'%.')
 assert.equal(new Set(tour).size,7)
 for(const [width,height] of [[390,844],[1366,768],[1920,910]]){
   for(const [index,place] of places.entries()){
@@ -93,7 +162,7 @@ for(const [src] of photos){
   }
 }
 assert.ok(statSync(file('data/actuel.jpg')).size>50000)
-const game=['jeu.js','jeu.css','parcours.js','enigmes.js']
+const game=['camera-jeu.js','jeu.js','jeu.css','parcours.js','enigmes.js']
 assert.deepEqual(selection('s2017','2024'),['s2017','2024'])
 assert.deepEqual(selection('1985','inconnu'),['1957','2024'])
 assert.deepEqual(selection('s2015','seul'),['s2015',null])
@@ -107,9 +176,9 @@ for(const name of [...views,...['2018','2021','2024'].map(k=>'data/epoques/'+k+'
   assert.ok(['8950','ffd8'].includes(readFileSync(file(name)).subarray(0,2).toString('hex')),name)
 }
 console.log('Évolution à la demande :',views.length,'images et',statSync(file('evolution.js')).size,'octets de code.')
-const first=readdirSync(file('')).filter(f=>/\.(js|css|html|svg)$/.test(f)&&!game.includes(f)&&f!=='evolution.js')
+const first=readdirSync(file('')).filter(f=>/\.(js|css|html|svg)$/.test(f)&&!game.includes(f)&&!['evolution.js','pente.js','pente.css'].includes(f))
 first.push('data/village.bin','data/osm.bin','assets/fraunces.woff2','assets/dmsans.woff2')
 const bytes=first.reduce((n,f)=>n+statSync(file(f)).size,0)
-assert.ok(bytes<480000, String(bytes))
+assert.ok(bytes<490000, String(bytes))
 console.log('Jeu à la demande :',game.reduce((n,f)=>n+statSync(file(f)).size,0),'octets.')
 console.log('Contrôles réussis. Chargement initial hors compression HTTP :',bytes,'octets.')

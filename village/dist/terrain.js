@@ -10,22 +10,34 @@ export async function dataset(name) {
   return new Response(stream).json()
 }
 
-export function relief({near,far,axis}) {
-  const extended=Int16Array.from(axis||[])
-  for(let i=1;i<extended.length;i++)if(i%161)extended[i]+=extended[i-1]
+export function relief({near,far,axis,street}) {
+  function decode(values,width,scale){
+    const grid=new Float32Array(values.length)
+    let sum=0
+    for(let i=0;i<values.length;i++){
+      sum=i%width?sum+values[i]:values[i]
+      grid[i]=sum/scale-124
+    }
+    return grid
+  }
+  const extended=decode(axis,161,5)
+  const center=street?decode(near,181,10):near.map(v=>v*.2-124)
+  const country=street?decode(far,241,5):far.map(v=>v*.2-124)
+  const road=street&&decode(street,97,50)
   function sample(grid, width, x, z, height=width) {
     const u = clamp(x+(width-1)/2,0,width-1.001), v = clamp(z+(height-1)/2,0,height-1.001)
     const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*width+i
-    return ((1-b)*((1-a)*grid[k]+a*grid[k+1])+b*((1-a)*grid[k+width]+a*grid[k+width+1]))*.2-124
+    return (1-b)*((1-a)*grid[k]+a*grid[k+1])+b*((1-a)*grid[k+width]+a*grid[k+width+1])
   }
   return (x,z) => {
-    const t = clamp((Math.max(Math.abs(x),Math.abs(z))-288)/64,0,1)
-    if(t===0)return sample(near,181,x/4,z/4)
+    const t=clamp((Math.max(Math.abs(x),Math.abs(z))-288)/64,0,1)
     const edge=Math.min(480-Math.abs(x),1110-Math.abs(z-30))
-    const f=extended.length?clamp((edge-6)/54,0,1):0
-    const outer=(f===1?0:(1-f)*sample(far,241,x/30,z/30))+
+    const f=clamp((edge-6)/54,0,1)
+    const r=road?clamp(Math.min(48-Math.abs(x),168-Math.abs(z-148))/6,0,1):0
+    const outer=t===0?0:(f===1?0:(1-f)*sample(country,241,x/30,z/30))+
       (f===0?0:f*sample(extended,161,x/6,(z-30)/6,371))
-    return t===1?outer:(1-t)*sample(near,181,x/4,z/4)+t*outer
+    const main=t===1?outer:(1-t)*sample(center,181,x/4,z/4)+t*outer
+    return r===0?main:main*(1-r)+r*sample(road,97,x,z-148,337)
   }
 }
 
@@ -35,6 +47,9 @@ export function path(ctx, coords, scale=1) {
     else ctx.lineTo(coords[i]*scale,coords[i+1]*scale)
   }
 }
+// Implantation indicative des lanternes de rue.
+export const lamps=[[-21,10],[-13,26],[-8.8,46],[-4.5,72],[10.7,120],[-15,-40],[-24,-6],[8,43],
+  [17.6,149],[23.6,182],[24.6,221],[34.6,249],[22,271.5],[3.6,275.8]]
 export const streetWidths = {secondary:6.8,tertiary:5.2,unclassified:4,residential:4.7,track:2.6,
   service:3.1,path:1.55,footway:1.55,steps:1.7,stream:2.5,secondary_link:5}
 export function paintRoads(ctx, roads) {

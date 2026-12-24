@@ -22,9 +22,66 @@ window.HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:()=>()=>{}})
 const get=id=>document.getElementById(id)
 const click=(...ids)=>ids.forEach(id=>get(id).click())
 const button=(selector,n)=>document.querySelectorAll(selector+' button')[n-1].click()
-const start=()=>adventure(get('quest'),data,alt,true,()=>{},()=>{done=true})
+let pose
+const start=(webgl=true)=>adventure(get('quest'),data,alt,webgl,v=>{pose=v},()=>{done=true})
 const game=start()
 click('continue')
+const key=(key,shiftKey=false,type='keydown')=>window.dispatchEvent(new window.KeyboardEvent(type,{key,shiftKey}))
+const pad=get('orbitPad')
+pad.setPointerCapture=()=>{}
+function point(type,id,x,y){
+  const ev=new window.MouseEvent('pointer'+type,{clientX:x,clientY:y})
+  Object.defineProperties(ev,{pointerId:{value:id},pointerType:{value:'touch'}})
+  pad.dispatchEvent(ev)
+}
+let now=0
+function frames(n=55){
+  for(let i=0;i<n&&job;i++){
+    const fn=job
+    job=null
+    fn(now+=25)
+  }
+}
+const initial=pose
+point('down',1,50,100)
+point('move',1,120,125)
+assert.ok(pose.yaw>initial.yaw&&pose.pitch>initial.pitch)
+point('down',2,220,125)
+const old=pose.d
+point('move',2,290,125)
+assert.ok(pose.d<old)
+point('cancel',2,290,125)
+point('up',1,120,125)
+assert.ok(!pad.classList.contains('dragging'))
+pad.dispatchEvent(new window.WheelEvent('wheel',{deltaY:-90}))
+assert.ok(pose.d<old)
+const drag=pose.yaw
+key('ArrowRight',true)
+assert.ok(pose.yaw>drag)
+const stationary=pose
+key('z');frames(5);key('z',false,'keyup');frames()
+assert.ok(Math.abs((pose.x-stationary.x)*Math.cos(drag+.115)-(pose.z-stationary.z)*Math.sin(drag+.115))<.001)
+assert.ok(Math.hypot(pose.x-stationary.x,pose.z-stationary.z)>.1)
+click('behind');frames()
+assert.ok(!job)
+button('#cameraBar',3);frames()
+assert.ok(pose.pitch>.8)
+key('v');frames()
+assert.ok(pose.pitch<.2)
+key('l');assert.equal(game.light,1)
+click('gameSun');assert.equal(game.light,2)
+key('f')
+assert.ok(get('quest').classList.contains('panorama'))
+const portrait=makeVillage(null,alt,null,game.actor)
+assert.ok(portrait.vertices.length>10000)
+key('Escape')
+assert.ok(!get('quest').classList.contains('panorama'))
+click('book')
+const paused=pose
+key('ArrowRight',true)
+assert.equal(pose,paused)
+click('continue')
+console.log('Orbite tactile, pincement, touches, vues, marche orientée, lumière et carnet validés.')
 for(let i=0;i<7;i++){
   const mesh=makeVillage(null,alt,null,game.actor)
   assert.ok(mesh.vertices.length>10000)
@@ -67,4 +124,10 @@ click('continue','act')
 assert.equal(get('pageTitle').textContent,stages[0].name)
 click('back','leave')
 assert.equal(get('quest').childElementCount,0)
-console.log('Reprise, nouvelle partie, réduction des animations et sortie validées.')
+start(false)
+click('continue')
+assert.equal(get('orbitPad'),null)
+assert.equal(pose.d,34)
+click('leave')
+assert.ok(!get('quest').childElementCount)
+console.log('Reprise, nouvelle partie, réduction des animations, plan de repli et sortie validés.')

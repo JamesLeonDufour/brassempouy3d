@@ -1,5 +1,5 @@
 import {bareit} from './bareit.js'
-import {random,clamp} from './terrain.js'
+import {random,clamp,lamps} from './terrain.js'
 
 const {cos,sin,PI,hypot,abs,min,max}=Math
 const TAU=2*PI
@@ -54,9 +54,28 @@ export function makeVillage(data,alt,trees,actor) {
       vertex(p[n],r,g,blue,kind)
     }
   }
+  // Limites réelles des lots de géométrie, calculées une seule fois.
+  const chunks=[]
+  function batch(){
+    const first=chunks.at(-1)?.end||0,end=offset/4
+    if(first===end)return
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+    for(let i=first*4;i<offset;i+=4){
+      x0=min(x0,f[i]);x1=max(x1,f[i])
+      y0=min(y0,f[i+1]);y1=max(y1,f[i+1])
+      z0=min(z0,f[i+2]);z1=max(z1,f[i+2])
+    }
+    chunks.push({first,end,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:hypot(x1-x0,y1-y0,z1-z0)/2})
+  }
   // Grilles emboîtées. Raccords triangulés sur les quatre bords de la grille fine.
   function terrain() {
-    function grid(x1,z1,x2,z2,s) {
+    function grid(x1,z1,x2,z2,s){
+      for(let x=x1;x<x2;x+=s*24)for(let z=z1;z<z2;z+=s*24){
+        patch(x,z,min(x2,x+s*24),min(z2,z+s*24),s)
+        batch()
+      }
+    }
+    function patch(x1,z1,x2,z2,s) {
       const pt=(x,z)=>[x,alt(x,z),z]
       for(let x=x1;x<x2;x+=s)for(let z=z1;z<z2;z+=s){
         const p=[pt(x,z),pt(x+s,z),pt(x+s,z+s),pt(x,z+s)]
@@ -64,15 +83,16 @@ export function makeVillage(data,alt,trees,actor) {
         // À la jonction 6/30, seules les faces du maillage large sont à découper.
         const contact=(x0,z0,x1,z1)=>x+s>=x0&&x<=x1&&z+s>=z0&&z<=z1&&
           (x===x1||x+s===x0||z===z1||z+s===z0||x===x0||x+s===x1||z===z0||z+s===z1)
-        if(s===30?contact(-480,-1080,480,1140):contact(-360,-360,360,360)){
+        const street=s===4&&contact(-48,-20,48,316)
+        if(street||(s===30?contact(-480,-1080,480,1140):s!==1&&contact(-360,-360,360,360))){
           const center=pt(x+s/2,z+s/2)
           for(let t=0;t<4;t++){
             const a=p[t],b=p[(t+1)%4]
             let prev=a
-            const X=s===30?480:360,Z=s===30?1110:360,C=s===30?30:0
+            const X=street?48:s===30?480:360,Z=street?168:s===30?1110:360,C=street?148:s===30?30:0
             if((a[0]===b[0]&&abs(a[0])===X&&abs((a[2]+b[2])/2-C)<Z)||
                (a[2]===b[2]&&abs(a[2]-C)===Z&&abs((a[0]+b[0])/2)<X)){
-              const step=s===30?6:2
+              const step=street?1:s===30?6:2
               for(let h=step;h<s;h+=step) {
                 const mid=pt(a[0]+(b[0]-a[0])*h/s,a[2]+(b[2]-a[2])*h/s)
                 face([center,prev,mid],0xffffff,0,1,true)
@@ -84,7 +104,11 @@ export function makeVillage(data,alt,trees,actor) {
         } else face(p,0xffffff,0,1,true)
       }
     }
-    grid(-360,-360,360,360,4)
+    grid(-48,-20,48,316,1)
+    grid(-360,-360,360,-20,4)
+    grid(-360,316,360,360,4)
+    grid(-360,-20,-48,316,4)
+    grid(48,-20,360,316,4)
     grid(-480,-1080,480,-360,6)
     grid(-480,360,480,1140,6)
     grid(-480,-360,-360,360,6)
@@ -131,7 +155,14 @@ export function makeVillage(data,alt,trees,actor) {
       if(!j&&i===door) {
         rect(u-.16,-.35,1.43,2.95,0xfff0cd,.057)
         rect(u-.06,-.4,1.22,2.8,shutter,.09)
-        if(detail)rect(u+.11,1.48,.9,.72,0x403938,.13)
+        if(detail){
+          rect(u+.11,1.48,.9,.72,0x403938,.13,3)
+          rect(u+.52,1.48,.064,.72,shutter,.15)
+          rect(u+.11,1.8,.9,.05,shutter,.15)
+          rect(u+.1,.33,.92,.89,0x735442,.11)
+          rect(u+.14,.37,.84,.81,shutter,.13)
+          rect(u+.91,1.04,.16,.048,0xecc270,.16)
+        }
       } else {
         rect(u-.12,v-.11,1.25,t+.23,0xfff4da,.05)
         rect(u,v,1.02,t,0x394244,.09,3)
@@ -322,10 +353,13 @@ export function makeVillage(data,alt,trees,actor) {
       frustum(X,Z,Y+2.2,.6,.35,.4,8,0xe7cd9e)
     }
     // Mobilier des espaces publics du bourg.
-    for(const [x,z] of [[-21,10],[-13,26],[-8.8,46],[-4.5,72],[10.7,120],[-15,-40],[-24,-6],[8,43]]){
+    for(const [x,z] of lamps){
       const y=alt(x,z)
       frustum(x,z,y-.5,.094,.051,4.35,6,0x41413a)
+      frustum(x,z,y-.2,.17,.115,.88,8,0x394939)
+      frustum(x,z,y+3.76,.17,.2,.08,6,0x313d34)
       frustum(x,z,y+3.8,.18,.26,.45,4,0xffdb94,0,3)
+      for(const a of [0,PI/2,PI,PI*1.5])frustum(x+.21*cos(a),z+.21*sin(a),y+3.8,.018,.018,.45,4,0x424239)
       frustum(x,z,y+4.25,.39,.04,.22,4,0x3e463c)
     }
     for(const [x,z] of [[-3,26],[0,24],[43,48],[20,156],[29,150]]){
@@ -334,6 +368,7 @@ export function makeVillage(data,alt,trees,actor) {
       box(x,z-.26,y+.6,1.95,.1,.42,0xa37543,-.17)
       for(const s of [-.79,.79])box(x+s,z,y-.2,.14,.4,.7,0x45473c)
     }
+    batch()
     // L'entrée de la grotte, suggérée par un surplomb de calcaire irrégulier.
     const h=alt(-1932,550),R=random(1932)
     for(let i=0;i<54;i++){
@@ -396,7 +431,7 @@ export function makeVillage(data,alt,trees,actor) {
     }
     frustum(x,z,y-.5,h*.036,h*.019,h*.6,5,0x74503a)
     crown(x,y+.18*h,z,h*(type?.146:.402),h*.84,c,abs(z)>360?2:type?4:3)
-    if(!type&&abs(x)<170&&abs(z)<240){
+    if(!type&&abs(x)<170&&abs(z)<335&&h>4){
       const a=rand()*TAU
       for(const j of [a,a+2.6])crown(x+cos(j)*h*.254,y+.17*h,z+sin(j)*h*.254,h*.25,h*(.42+.2*rand()),c,2)
     }
@@ -408,10 +443,10 @@ export function makeVillage(data,alt,trees,actor) {
   }
   terrain()
   const groundEnd=offset/4
-  for(const h of data.buildings)house(h)
-  bareit(tools)
-  church()
-  museum()
+  for(const h of data.buildings){house(h);batch()}
+  bareit(tools);batch()
+  church();batch()
+  museum();batch()
   // Réunir les bois par secteurs pour écarter ceux qui sont invisibles.
   const cells=new Map(),groups=[]
   for(const t of trees){
@@ -430,5 +465,5 @@ export function makeVillage(data,alt,trees,actor) {
     if(abs(x)<390&&abs(z)<390)shadowEnd=offset/4
     if(abs(x)<600&&abs(z)<1250)outerShadowEnd=offset/4
   }
-  return {vertices:u.subarray(0,offset*4),groundEnd,shadowEnd,outerShadowEnd,forestStart,groups}
+  return {vertices:u.subarray(0,offset*4),groundEnd,shadowEnd,outerShadowEnd,forestStart,groups,chunks}
 }

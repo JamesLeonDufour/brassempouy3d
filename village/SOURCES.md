@@ -33,6 +33,39 @@ Les fichiers sont les originaux ou les versions redimensionnées fournies par Wi
 
 La description textuelle de la carte postale sur Commons mentionne par erreur une autre commune. Le titre du fichier, la légende imprimée « BRASSEMPOUY (Landes) – Le Bourg » et la tour visible dans l’axe de la rue permettent l’identification. Les dates incertaines sont maintenues comme des fourchettes ou des approximations.
 
+## Relief
+
+Le profil suit 320 m de voirie depuis le virage près du manoir de Bareit jusqu’à la place devant le clocher. L’axe provient des contributeurs d’OpenStreetMap, [rue du Musée](https://www.openstreetmap.org/way/392986324) et [place de l’Église](https://www.openstreetmap.org/way/392986320). Le tracé dérivé du profil est partagé sous [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Les 161 positions, espacées de 2 m, ont été interrogées le 24 décembre 2026 auprès du [service altimétrique de la Géoplateforme](https://data.geopf.fr/altimetrie/api/index.html). Les deux modèles de l’IGN, [MNT LiDAR HD](https://www.data.gouv.fr/datasets/mnt-lidar-hd) et RGE ALTI®, proviennent du même producteur. L’écart absolu moyen entre les deux séries est de 0,146 m. Les altitudes sont sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+
+| Position le long du trajet | Latitude | Longitude | LiDAR HD en m | RGE ALTI en m |
+| --- | ---: | ---: | ---: | ---: |
+| 0 m · départ | 43.63174770 | -0.69489770 | 120,02 | 120,15 |
+| 48 m · Bareit | 43.63200300 | -0.69441803 | 118,10 | 118,15 |
+| 132 m · point bas | 43.63272916 | -0.69443863 | 115,14 | 114,97 |
+| 176 m | 43.63311797 | -0.69454172 | 117,11 | 117,12 |
+| 206 m | 43.63338240 | -0.69461687 | 119,16 | 118,91 |
+| 240 m | 43.63368228 | -0.69470070 | 121,09 | 120,93 |
+| 280 m | 43.63403537 | -0.69479719 | 123,25 | 123,02 |
+| 320 m · place de l’église | 43.63436404 | -0.69498102 | 124,80 | 124,71 |
+
+La pente moyenne de la montée vaut 100 × (124,80 − 115,14) / (320 − 132), soit 5,14 %. Sur les fenêtres de 30 m, la pente positive la plus forte est de 6,83 % entre les distances 176 et 206 m. La fenêtre est centrée au [repère 191 m](https://jamesleondufour.github.io/brassempouy3d/village/dist/#pente/191). Aux extrémités, elle reste entièrement dans le tronçon. Les distances sont horizontales, mesurées le long de l’axe en coordonnées métriques locales. Les centimètres restituent les valeurs du service. L’incertitude de terrain dépend du levé et du positionnement de l’axe.
+
+### Vérifications externes
+
+Les autres modèles ont été consultés aux mêmes coordonnées tous les 20 m, soit 17 points. Ils permettent de vérifier la tendance générale à des résolutions différentes.
+
+| Source et accès | Observations sur le trajet |
+| --- | --- |
+| [SRTM 30 m via Open Topo Data](https://www.opentopodata.org/datasets/srtm/) | 117 m entre 100 et 140 m, puis 128 m à l’arrivée |
+| [EU-DEM 25 m via Open Topo Data](https://www.opentopodata.org/datasets/eudem/) | Minimum de 113,26 m à 240 m, décalé de 108 m par rapport au LiDAR. Arrivée à 121,08 m |
+| [Copernicus GLO-90 via Open-Meteo](https://open-meteo.com/en/docs/elevation-api) | Trois paliers à 113, 116 et 124 m, avec un dernier palier dès 200 m |
+
+La taille des mailles et les différences de surface représentée empêchent de déduire une pente de chaussée sur 30 m à partir de ces modèles. La 3D du bourg utilise donc le terrain nu LiDAR HD. Le maillage vient de la couche WMS `IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93`. Le profil provient de requêtes distinctes aux ressources `ign_lidar_hd_mnt_mono_wld` et `ign_rge_alti_wld`. Le test `scripts/verifier.mjs` retrouve la face du terrain sous chacun des 161 points. L’écart absolu maximal entre les triangles de la maquette et le profil LiDAR est de 4,56 cm. C’est une mesure de la fidélité de la conversion aux données IGN.
+
+Pour reproduire les contrôles, exécuter `python scripts/profil.py --comparer` après la [préparation des données](README.md#reproduire-et-actualiser-les-données). Le script affiche les trois séries externes et écrit les [161 points du profil](dist/data/pente.json). Ces contrôles ne nécessitent aucune connexion lors de la visite.
+
 ## Comparateur Évolution
 
 Les 22 vues datées sont chacune constituées de trois extraits bruts du [service WMS de la Géoplateforme](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) consulté le 24 décembre 2026. Elles sont fournies sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le comparateur superpose les fichiers côté navigateur. Les couvertures SPOT sont des mosaïques satellites annuelles. Les vues de l’IGN, dont les deux plus anciennes en noir et blanc, sont des photographies prises par avion.
