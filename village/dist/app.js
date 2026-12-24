@@ -13,11 +13,11 @@ const startData=Promise.all([dataset('village'),dataset('osm')])
 let game,world,starting=false
 const placeKeys=['','eglise','musee','archeoparc','grottes','mairie','bareit']
 const manorAngles={rue:'street',cour:'yard',porche:'arch'}
-let sceneKey='',parcelKey='',navigation=0
+let sceneKey='',parcelKey='',navigation=0,comparison,timeKey='evolution',timeRequest=0
 function syncAddress(){
   const photo=modal.open&&modal.classList.contains('gallery')
   const key=mode==='game'?'jeu':photo?'archives/'+(photoIndex+1):
-    mode==='cad'?'cadastre'+(parcelKey?'/'+parcelKey:''):sceneKey
+    mode==='time'?timeKey:mode==='cad'?'cadastre'+(parcelKey?'/'+parcelKey:''):sceneKey
   const hash=key?'#'+key:''
   if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)
 }
@@ -34,11 +34,13 @@ function manorView(angle,ms){
 }
 async function followAddress(){
   const id=++navigation
-  const [key,arg='']=location.hash.slice(1).toLowerCase().split('/')
+  const [key,arg='',other='',focus='']=location.hash.slice(1).toLowerCase().split('/')
   if(key==='jeu'&&game)return
   game?.quit()
   modal.close()
   closeStory()
+  if(key==='evolution'){await openTimeline(arg,other,focus==='aa98');return}
+  if(mode==='time')closeTimeline()
   if(key==='jeu'){await startGame();return}
   if(key==='cadastre'){
     await switchMode(true)
@@ -52,6 +54,39 @@ async function followAddress(){
   const i=placeKeys.indexOf(key)
   go(i<0?0:i,0)
   if(i===6&&Object.hasOwn(manorAngles,arg))manorView(arg,0)
+}
+function closeTimeline(){
+  timeRequest++
+  comparison?.destroy()
+  comparison=null
+  $('evolution').hidden=true
+  document.body.classList.remove('time-mode')
+  mode='explore'
+  selectNav(mode)
+  syncAddress()
+  invalidate()
+}
+async function openTimeline(a,b,manor=false){
+  if(mode==='cad')await switchMode(false)
+  if(mode==='time')closeTimeline()
+  modal.close()
+  closeStory()
+  stop()
+  const request=++timeRequest
+  mode='time'
+  selectNav('time')
+  try{
+    const {timeline}=await import('./evolution.js')
+    if(mode!=='time'||timeRequest!==request)return
+    document.body.classList.add('time-mode')
+    $('evolution').hidden=false
+    comparison=timeline($('evolution'),a,b,key=>{timeKey=key;syncAddress()},closeTimeline,manor)
+  }catch(error){
+    if(timeRequest!==request)return
+    closeTimeline()
+    console.error(error)
+    notify('Impossible de charger la frise. Actualisez la page.')
+  }
 }
 function copyLink(button){
   button.onclick=async()=>{
@@ -111,7 +146,7 @@ function drawScale(ppm){
 }
 function render(){
   raf=null
-  if(!map) return
+  if(!map||mode==='time') return
   const onPlan=mode==='cad'||!draw
   canvas.hidden=onPlan
   plan.hidden=!onPlan
@@ -164,6 +199,7 @@ function highlight(index) {
   })
 }
 function go(index,ms) {
+  if(mode==='time')closeTimeline()
   if(mode==='cad')switchMode(false)
   sceneKey=placeKeys[index]
   syncAddress()
@@ -186,13 +222,14 @@ function showPlace(index,step=-1) {
   const controls=step<0?'':`<div class="paging"><button id="prev" ${step===0?'hidden':''}>Précédent</button><span>${step+1} / ${tour.length}</span><button class="secondary" id="next">${step===tour.length-1?'Terminer':'Suivant'}</button></div>`
   s.innerHTML=closeButton+`<button style="width:100%" id="storyCover" aria-label="Agrandir la photographie"><img class="story-img" src="./assets/${photo[0]}" alt="${photo[1]}"></button>
     <div class="panel-body"><div class="eyebrow">${p.label}</div><h2>${p.name||p.title}</h2><p>${p.text}</p>
-    ${index===6?'<div class="angles"><button class="secondary" id="street">Côté rue</button><button class="secondary" id="yard">Côté cour</button><button class="secondary" id="arch">Porche</button><button id="findManor">AA 98</button></div>':''}
+    ${index===6?'<div class="angles"><button class="secondary" id="street">Côté rue</button><button class="secondary" id="yard">Côté cour</button><button class="secondary" id="arch">Porche</button><button id="findManor">AA 98</button></div><button class="secondary" id="pastManor">Comparer les époques</button>':''}
     <button class="primary" id="toGallery">${icon('gallery')}${index===2?'Visiter le musée':'Voir les archives'}</button><button class="copy-link" id="sharePlace">Copier le lien</button>${controls}</div>`
   s.querySelector('.close').onclick=closeStory
   copyLink($('sharePlace'))
   $('toGallery').onclick=$('storyCover').onclick=()=>openGallery(p.image)
   if(index===6){
     for(const [key,id] of Object.entries(manorAngles))$(id).onclick=()=>manorView(key)
+    $('pastManor').onclick=()=>openTimeline('1957','2024',true)
     $('findManor').onclick=async()=>{await switchMode(true);if(mode==='cad')map.find('AA 98')}
   }
   if(step>=0){
@@ -256,16 +293,18 @@ modal.addEventListener('click',e=>{
 modal.onclose=()=>{if(!modal.open){selectNav(mode);syncAddress()}}
 let photoIndex=0
 function openGallery(n=0) {
+  comparison?.pause()
   selectNav('museum')
   photoIndex=(n+photos.length)%photos.length
   const photo=photos[photoIndex], [file,title,date,desc]=photo
   const compare=photoIndex===3
   const art=`<img alt="${title}" src="./assets/${file}">`
-  const slider=compare?`<img id="after" alt="Photographie aérienne récente" src="./data/actuel.jpg" style="clip-path:inset(0 0 0 50%)"><b>1950–1965</b><b>Aujourd’hui</b><i></i><input aria-label="Part de la photographie ancienne" type="range" min="0" max="100" value="50">`:''
+  const slider=compare?`<img id="after" alt="Photographie aérienne récente" src="./data/actuel.jpg" style="clip-path:inset(0 0 0 50%)"><b>1957</b><b>2024</b><i></i><input aria-label="Part de la photographie ancienne" type="range" min="0" max="100" value="50">`:''
   const thumbs=photos.map(([src,t],i)=>`<button title="${t}" aria-label="${t}" class="${photoIndex===i?'active':''}"><img loading="lazy" src="./assets/mini/${src.split('/').pop()}" alt=""></button>`).join('')
   displayDialog(`<div class="gallery-head"><h2>Le musée</h2><span>Archives et collections</span><button class="copy-link" id="sharePhoto">Copier le lien</button></div>
     <div class="gallery-body"><div class="art ${compare?'compare':''}">${art}${slider}${compare?'':'<button id="enlarge" class="round" title="Agrandir la photo" aria-label="Agrandir la photo">'+icon('expand')+'</button>'}</div>
     <article><span class="eyebrow">${date}</span><h2>${title}</h2><p>${desc}</p><small>${credit(photo)}</small>
+    ${compare?'<button class="secondary" id="openTimeline">'+icon('history')+'Explorer les dates</button>':''}
     <div class="paging"><button class="secondary" id="previousPhoto">Précédent</button><span>${photoIndex+1} / ${photos.length}</span><button id="nextPhoto" class="primary">Suivant</button></div></article></div>
     <div class="thumbs">${thumbs}</div>`,'gallery')
   copyLink($('sharePhoto'))
@@ -277,6 +316,7 @@ function openGallery(n=0) {
     $('enlarge').setAttribute('aria-label',$('enlarge').title)
     modal.scrollTop=0
   }
+  if(compare)$('openTimeline').onclick=()=>openTimeline()
   if(compare)modal.querySelector('input').oninput=e=>{
     modal.querySelector('.art i').style.left=e.target.value+'%'
     $('after').style.clipPath='inset(0 0 0 '+e.target.value+'%)'
@@ -288,12 +328,14 @@ function openGallery(n=0) {
   $('nextPhoto').onclick=()=>openGallery(photoIndex+1)
 }
 function help(sourcesOnly=false){
+  comparison?.pause()
   const intro=`<h2>Explorer le village</h2><p>Choisissez une vue en bas de l’écran ou touchez un repère pour découvrir le lieu.</p>
     <ul><li>Faites glisser pour vous déplacer.</li><li>Tournez et inclinez avec le clic droit ou avec Maj et le clic gauche. Sur mobile, pivotez à deux doigts.</li><li>Zoomez avec la molette, les boutons ou deux doigts.</li>
     <li>Les touches directionnelles déplacent la vue. Avec Maj, elles orientent la caméra. La touche Début recentre la vue.</li>
     <li>Sélectionnez une vue une seconde fois pour ouvrir sa fiche. Le soleil change la lumière. La boussole rétablit le nord.</li>
     <li>Pour partager une vue ou une photo, ouvrez la fiche et choisissez « Copier le lien ». Vous pouvez aussi copier l’adresse d’une parcelle après sa sélection.</li></ul>`
   displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
+    <h3>Évolution du village</h3><p>Déplacez le curseur du bas pour changer la date ou lancez la lecture. Déplacez la ligne verticale pour comparer deux clichés et choisissez les dates en haut de chaque côté. Décochez « Comparer » pour voir une seule image. Zoomez sur AA 98 ou déplacez la carte. Les vols aériens de l’IGN et les images satellites SPOT sont deux séries distinctes. Les années sans couverture sont omises et les écarts entre les repères ne sont pas proportionnels au temps.</p>
     <h3>Le carnet de la Dame</h3><p>Choisissez Jouer pour vous déplacer à pied et résoudre sept énigmes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
     <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
     <p>Les paysages utilisent les données IGN et cadastrales sous Licence Ouverte 2.0. Les tracés de voirie sont issus d’OpenStreetMap.</p>
@@ -301,6 +343,7 @@ function help(sourcesOnly=false){
     <p>Typographies DM Sans et Fraunces sous licence SIL OFL.</p>`,'info')
 }
 async function switchMode(cad){
+  if(mode==='time')closeTimeline()
   closeStory()
   mode=cad?'cad':'explore'
   if(!cad)sceneKey=''
@@ -393,6 +436,7 @@ async function startGame(){
     const {adventure}=await import('./jeu.js')
     if(startId!==navigation&&location.hash!=='#jeu')return
     if(mode==='cad')await switchMode(false)
+    if(mode==='time')closeTimeline()
     modal.close()
     closeStory()
     stop()
@@ -431,6 +475,7 @@ function actions(){
   $('tour').onclick=()=>showPlace(tour[0],0)
   $('brand').onclick=$('explore').onclick=()=>{closeStory();go(0)}
   $('museum').onclick=()=>openGallery()
+  $('time').onclick=()=>openTimeline()
   $('cad').onclick=()=>switchMode(true)
   $('reset').onclick=reset
   $('plus').onclick=()=>zoom(.75)
@@ -457,7 +502,7 @@ function actions(){
   }
   addEventListener('resize',invalidate)
   addEventListener('keydown',e=>{
-    if(game)return
+    if(game||mode==='time'&&!modal.open)return
     if(e.key==='Escape'&&!modal.open&&mode==='cad'){switchMode(false);return}
     if(e.target.matches('input,select,textarea')||e.ctrlKey||e.altKey||e.metaKey)return
     if(modal.open) {

@@ -33,6 +33,19 @@ Les fichiers sont les originaux ou les versions redimensionnées fournies par Wi
 
 La description textuelle de la carte postale sur Commons mentionne par erreur une autre commune. Le titre du fichier, la légende imprimée « BRASSEMPOUY (Landes) – Le Bourg » et la tour visible dans l’axe de la rue permettent l’identification. Les dates incertaines sont maintenues comme des fourchettes ou des approximations.
 
+## Comparateur Évolution
+
+Les 22 vues sont des extraits bruts du [service WMS de la Géoplateforme](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) consulté le 24 décembre 2026. Elles sont fournies sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le comparateur superpose les fichiers côté navigateur. Les couvertures SPOT sont des mosaïques satellites annuelles. Les vues de l’IGN, dont les deux plus anciennes en noir et blanc, sont des photographies prises par avion.
+
+| Fichiers dans `dist/data/epoques/` | Couches WMS | Source |
+| --- | --- | --- |
+| `1957.png`, `1974.png` | `ORTHOIMAGERY.ORTHOPHOTOS.1950-1965`, `ORTHOIMAGERY.ORTHOPHOTOS.1965-1980` | [IGN, Remonter le temps](https://remonterletemps.ign.fr/) |
+| `2002.jpg`, `2007.jpg`, `2009.jpg`, `2012.jpg`, `2015.jpg`, `2018.jpg`, `2021.jpg`, `2024.jpg` | `ORTHOIMAGERY.ORTHOPHOTOS` suivi de l’année, sans point | [IGN, BD ORTHO](https://geoservices.ign.fr/bdortho) |
+| `2018-bourg.jpg`, `2021-bourg.jpg`, `2024-bourg.jpg` | Mêmes couches annuelles, emprise réduite pour le zoom | IGN |
+| `s2014.jpg` à `s2025.jpg` | `ORTHOIMAGERY.ORTHO-SAT.SPOT.` suivi de l’année | SPOT 6-7 © Airbus, [DINAMIS, diffusion ouverte](https://dinamis.data-terra.org/diffusion-open-data-couvertures-france/), orthorectification IGN |
+
+L’emprise WMS 1.3.0 en EPSG:4326 est `43.6308,-0.7004,43.6374,-0.689` dans l’ordre sud, ouest, nord, est. Les images font 1 600 × 1 275 pixels pour l’aérien et 720 × 574 pixels pour SPOT. Les extraits détaillés correspondent aux 30 % centraux en longitude et aux 67 % sud de la latitude. Le [service WFS IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) fournit les graphes de mosaïquage. Le champ `date_vol` des polygones couvrant la zone dans les Landes indique les 29 juin 1957, 8 juin 1974 et 21 août 2024. Les autres dates désignent le millésime de la couche. La couche 1980–1995, vide sur cette emprise, est exclue. Les paramètres et les contrôles figurent dans [epoques.py](scripts/epoques.py).
+
 ## Manoir, jeu et emblème
 
 L’[histoire du manoir de Bareit](https://www.bareit.fr/), sa vue aérienne et ses photographies du porche ont servi de références visuelles pour les volumes de la parcelle AA 98. Ces photographies du domaine ne sont pas redistribuées. Le modèle conjugue le cadastre de la DGFiP, les altitudes et photographies aériennes IGN, la [localisation de la rue du Musée](https://data.geopf.fr/geocodage/search?q=144+rue+du+mus%C3%A9e&citycode=40054) et le cliché libre de BotaFlo. Les façades, ouvertures et aménagements restent une interprétation.

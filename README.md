@@ -4,6 +4,10 @@ Une visite interactive de Brassempouy, dans les Landes. Survolez les 556 bâtime
 
 [Visiter le village](https://jamesleondufour.github.io/brassempouy3d/) · [Voir le manoir AA 98](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit) · [Jouer](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu)
 
+## Remonter le temps
+
+Choisir [Évolution](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution) pour parcourir les vols de 1957 à 2024 ou [les vues satellites SPOT](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution/s2014/s2025) de 2014 à 2025. Déplacer la frise pour changer de date, puis le séparateur vertical pour comparer deux clichés. Le [manoir de Bareit](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution/1957/2024/aa98) possède un cadrage dédié.
+
 ## Utilisation locale
 
 ```powershell

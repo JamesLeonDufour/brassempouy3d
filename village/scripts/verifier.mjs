@@ -2,6 +2,7 @@
 import { readFileSync, statSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
+import {aerial,orbit,picture,selection} from '../dist/evolution.js'
 import {stages,route,distance,nearest,barriers} from '../dist/parcours.js'
 import { makeVillage } from '../dist/maquette.js'
 import { relief } from '../dist/terrain.js'
@@ -82,7 +83,18 @@ for(const [src] of photos){
 }
 assert.ok(statSync(file('data/actuel.jpg')).size>50000)
 const game=['jeu.js','jeu.css','parcours.js','enigmes.js']
-const first=readdirSync(file('')).filter(f=>/\.(js|css|html|svg)$/.test(f)&&!game.includes(f))
+assert.deepEqual(selection('s2017','2024'),['s2017','2024'])
+assert.deepEqual(selection('1985','inconnu'),['1957','2024'])
+assert.deepEqual(selection('s2015','seul'),['s2015',null])
+assert.equal(aerial.length,10)
+assert.equal(orbit.length,12)
+const views=[...aerial,...orbit].map(picture)
+for(const name of [...views,...['2018','2021','2024'].map(k=>'data/epoques/'+k+'-bourg.jpg')]){
+  assert.ok(statSync(file(name)).size>50000,name)
+  assert.ok(['8950','ffd8'].includes(readFileSync(file(name)).subarray(0,2).toString('hex')),name)
+}
+console.log('Évolution à la demande :',views.length,'images et',statSync(file('evolution.js')).size,'octets de code.')
+const first=readdirSync(file('')).filter(f=>/\.(js|css|html|svg)$/.test(f)&&!game.includes(f)&&f!=='evolution.js')
 first.push('data/village.bin','data/osm.bin','assets/fraunces.woff2','assets/dmsans.woff2')
 const bytes=first.reduce((n,f)=>n+statSync(file(f)).size,0)
 assert.ok(bytes<425000, String(bytes))

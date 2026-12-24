@@ -1,6 +1,6 @@
 # Brassempouy en 3D
 
-Visite web de Brassempouy, commune des Landes, code postal 40330, code INSEE 40054. Le projet associe une maquette WebGL de plein air, un musée photographique, un parcours guidé, un jeu d’exploration et le plan cadastral communal. Toute l’interface est en français.
+Visite web de Brassempouy, commune des Landes, code postal 40330, code INSEE 40054. Le projet associe une maquette WebGL de plein air, une frise d’images aériennes et satellites, un musée photographique, un parcours guidé, un jeu d’exploration et le plan cadastral communal. Toute l’interface est en français.
 
 **Le site prêt à servir se trouve dans `dist/`.** Il fonctionne sans compilation, sans clé d’API, sans compte utilisateur et sans serveur de données. Le relief, les photos, les polices et les informations cadastrales sont livrés localement. Les liens documentaires ouvrent les sites d’origine.
 
@@ -30,9 +30,21 @@ L’ouverture de `index.html` par double-clic ne permet généralement pas de ch
 
 La **visite guidée** suit le bourg, le manoir de Bareit, l’église Saint-Saturnin, la mairie, le PréhistoSite, l’ArchéoParc et la grotte du Pape. Les six vignettes sont calculées à partir de la maquette. La visite avance au rythme du lecteur. Sur mobile, faire défiler la bande des vues horizontalement.
 
-Le **musée** réunit onze notices. Les boutons et les touches gauche et droite changent de document. L’icône dans la photographie permet de l’agrandir. Sur la quatrième notice, déplacer la séparation pour comparer les prises de vue aériennes de 1950–1965 et de la couche contemporaine de l’IGN. L’année précise de la prise de vue récente n’est pas identifiée. La galerie est une exposition documentaire virtuelle. L’intérieur des salles du musée n’est pas modélisé.
+Le **musée** réunit onze notices. Les boutons et les touches gauche et droite changent de document. L’icône dans la photographie permet de l’agrandir. Sur la quatrième notice, déplacer la séparation pour comparer les prises de vue aériennes de 1957 et de 2024. « Explorer les dates » ouvre le comparateur complet. La galerie est une exposition documentaire virtuelle. L’intérieur des salles du musée n’est pas modélisé.
 
 Dans **Cadastre**, choisir une couche puis cliquer sur un élément. Rechercher une parcelle avec `AA 78`, `AA0078` ou `40054000AA0078`. La fiche donne la contenance cadastrale de 5 261 m². Choisir « Voir dans le village » pour survoler le secteur. La couche Bâtiments indique si la hauteur est issue de l’IGN ou estimée. Le bouton « Toute la commune » étend le plan aux limites communales.
+
+### Évolution du bourg
+
+[Comparer 1957 et 2024](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution/1957/2024) · [Comparer les vues satellites de 2014 et 2025](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution/s2014/s2025) · [Centrer sur le manoir](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution/1957/2024/aa98)
+
+1. Ouvrir **Évolution**. La poignée verticale sépare deux clichés. Faire glisser la poignée vers la droite dévoile la première vue. Au clavier, utiliser les flèches sur la poignée, Début ou Fin.
+2. Choisir **Aérien** ou **Satellite**. La frise du bas, ses repères et les flèches du clavier changent la première date. La seconde reste fixe. Le bouton de lecture avance de cliché en cliché jusqu’au plus récent. La lecture peut être mise en pause.
+3. Choisir chaque date dans son menu en haut de la carte. Les deux menus proposent les deux sources, ce qui permet aussi une comparaison mixte. Décocher **Comparer** pour afficher un seul cliché sur toute la largeur.
+4. Utiliser les boutons de zoom, la molette ou le pincement. Glisser sur les images pour les déplacer ensemble. Le bouton « AA 98 » cadre les bâtiments du manoir. La cible recentre le bourg. Échap revient à la visite.
+5. Pour partager, copier l’adresse du navigateur. Les clés des satellites commencent par `s`. La comparaison accepte le suffixe `/aa98`. Exemple de vue unique, [la photographie de 1974](https://jamesleondufour.github.io/brassempouy3d/village/dist/#evolution/1974/seul).
+
+La frise propose dix photographies aériennes IGN (1957, 1974, 2002, 2007, 2009, 2012, 2015, 2018, 2021 et 2024) et douze couvertures satellites SPOT (chaque année de 2014 à 2025). Chaque cran correspond à une image disponible. Les écarts de temps sont irréguliers. Il n’y a ni interpolation des bâtiments ni reconstitution des années manquantes. La couche 1980–1995 ne couvre pas ce bourg. Le cadrage commun mesure environ 920 × 733 m et peut être exploré en déplaçant la vue. Les variations de saison, d’ombre, de résolution et de calage des vols anciens doivent être prises en compte lors de la comparaison.
 
 ### Manoir de Bareit · AA 98
 
@@ -98,12 +110,14 @@ Le [cadastre Etalab](https://cadastre.data.gouv.fr/datasets/cadastre-etalab) est
 | `scripts/test-jeu.mjs` | Partie complète sur DOM simulé |
 | `scripts/test-liens.mjs` | Liens directs et changements de vue sans rechargement sur DOM simulé |
 | `dist/rendu.js` | Projection, shaders WebGL, ombres et filtrage des bois hors champ |
+| `dist/evolution.js`, `evolution.css` | Frise, curseur de comparaison, lecture, zoom synchronisé et liens datés |
+| `scripts/epoques.py` | Vérification des dates de vol, téléchargement des 22 images et des trois extraits plus détaillés |
 | `dist/plan.js` | Cadastre Canvas 2D, recherche et sélection |
 | `scripts/donnees.py` | Acquisition et conversion géographique |
 | `scripts/archives.py` | Téléchargement des vues existantes et de leurs miniatures |
 | `scripts/verifier.mjs` | Tests reproductibles sur le site livré |
 
-Le premier chargement représente environ **413 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 29 ko de code et de styles à la demande. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 4,43 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
+Le premier chargement représente environ **424 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 29 ko de code et de styles à la demande. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. Le comparateur charge son code (13 ko) et les vues sélectionnées uniquement quand on l’ouvre. Les deux premières vues en noir et blanc pèsent environ 2 et 2,36 Mo. Les vues satellites pèsent chacune moins de 80 ko. Au zoom, un extrait du centre plus détaillé peut être chargé pour 2018, 2021 et 2024. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 13,60 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
 
 Le rendu ne dépend d’aucune bibliothèque 3D externe. Les surfaces sont construites au lancement. Les sommets utilisent 16 octets par position et couleur. Les ombres sont calculées une fois sur le bourg. Les arbres sont regroupés par secteurs de 300 m pour ignorer ceux hors champ. Le rendu se fait pendant les transitions et en réponse aux interactions, avec une limite de 2,95 millions de pixels. La préférence système de réduction des animations supprime les vols de caméra.
 
@@ -120,9 +134,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/donnees.py
 .\.venv\Scripts\python.exe scripts/archives.py
+.\.venv\Scripts\python.exe scripts/epoques.py
 ```
 
-Les réponses intermédiaires sont mises en cache dans `.cache/`, hors publication. Pour interroger à nouveau les services, renommer ce répertoire avant de relancer. Le script des archives conserve les photos déjà présentes. Pour en remplacer une, déplacer le fichier et sa miniature dans une sauvegarde au préalable. Les services IGN et OSM évoluent, de sorte qu’un nouveau téléchargement peut changer les résultats.
+Les réponses intermédiaires sont mises en cache dans `.cache/`, hors publication. Pour interroger à nouveau les services, renommer ce répertoire avant de relancer. Le script des archives conserve les photos déjà présentes. Celui des époques vérifie les graphes de mosaïquage et conserve les extractions existantes dans `dist/data/epoques/`. Pour actualiser une date, sauvegarder et déplacer son fichier avant de relancer le script. Pour en remplacer une, déplacer le fichier et sa miniature dans une sauvegarde au préalable. Les services IGN et OSM évoluent, de sorte qu’un nouveau téléchargement peut changer les résultats.
 
 Pour un nouveau millésime cadastral, actualiser la constante `CAD`, renouveler le cache et contrôler sur le plan les indices 44 à 47, 136, 137 et 145 avant d’adapter les exceptions de `maquette.js` et `plan.js`. Les numéros d’ordre des bâtiments sont propres à cette extraction. Reporter les nouveaux comptes, les dates et les sources dans les tests, les crédits et cette documentation.
 
@@ -148,7 +163,7 @@ node scripts/test-jeu.mjs
 node scripts/test-liens.mjs
 ```
 
-[GitHub Pages](https://jamesleondufour.github.io/brassempouy3d/) publie la racine de la branche `main`. Le point d’entrée redirige vers `village/dist/` en conservant les raccourcis `#bareit` et `#jeu`. Contrôler le déploiement après chaque envoi.
+[GitHub Pages](https://jamesleondufour.github.io/brassempouy3d/) publie la racine de la branche `main`. Le point d’entrée redirige vers `village/dist/` en conservant les raccourcis `#bareit`, `#evolution` et `#jeu`. Contrôler le déploiement après chaque envoi.
 
 Pour un autre hébergement, déposer **le contenu de `dist/`** à la racine d’un serveur statique en conservant ses sous-dossiers. Servir les modules en JavaScript et les `.bin` en binaire sans déclarer leur compression interne comme `Content-Encoding: gzip`. Le code décompresse lui-même cette couche. Le fichier `.openai/hosting.json` identifie le déploiement privé Sites. Ne pas exposer `.cache/` ou le dossier de travail complet.
 

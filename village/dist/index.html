@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Brassempouy en 3D · Une promenade en Chalosse</title>
-  <meta name="description" content="Survolez Brassempouy dans les Landes. Visitez le village et le PréhistoSite, jouez au Carnet de la Dame et explorez les archives photographiques et le plan cadastral de la commune.">
+  <meta name="description" content="Survolez Brassempouy dans les Landes. Visitez le village et le PréhistoSite, comparez les vues de 1957 à 2025, jouez au Carnet de la Dame et explorez les archives photographiques et le plan cadastral de la commune.">
   <meta name="theme-color" content="#244b40">
   <link rel="icon" href="./embleme.svg">
   <link rel="preload" href="./assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./evolution.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -20,11 +21,13 @@
     <div id="pins"></div>
     <section id="quest" aria-label="Le carnet de la Dame" hidden></section>
   </main>
+  <section id="evolution" aria-label="Évolution du village en images" hidden></section>
   <header>
     <button id="brand" title="Retour au bourg"><img src="./embleme.svg" alt=""><span>Brassempouy<small>40330 &nbsp;·&nbsp; LANDES</small></span></button>
     <nav aria-label="Modes de visite">
       <button id="explore" class="selected"><i data-icon="cube"></i>Village 3D</button>
       <button id="museum"><i data-icon="museum"></i>Musée</button>
+      <button id="time"><i data-icon="history"></i>Évolution</button>
       <button id="cad"><i data-icon="map"></i>Cadastre</button>
       <button id="game"><i data-icon="game"></i>Jouer</button>
     </nav>

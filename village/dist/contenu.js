@@ -1,6 +1,7 @@
 const icons={
  game:'M8 6h8c3 0 4 3 5 7l1 5c0 3-3 3-5 1l-2-3H9l-2 3c-2 2-5 2-5-1l1-5c1-4 2-7 5-7ZM6 11h4m-2-2v4m7-1h.1m2-2h.1',
  manor:'M2 21h20M4 20V9l3-4 3 4v11m0-10h10v10M4 9h6m-3 3v2m6-1v1m4-1v1m-3 6v-3h2v3M10 10l2-4h6l2 4',
+ history:'M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l4 2',
  cube:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
  map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17',
  museum:'M2 9h20L12 3ZM5 12v6M10 12v6M14 12v6M19 12v6M2 21h20',
@@ -50,13 +51,15 @@ export const sources=[
  ['https://geoservices.ign.fr/','IGN, BD TOPO®, RGE ALTI® et vues aériennes'],
  ['https://www.openstreetmap.org/copyright','© les contributeurs d’OpenStreetMap, ODbL'],
  ['https://www.etalab.gouv.fr/licence-ouverte-open-licence/','Licence Ouverte 2.0'],
- ['https://www.bareit.fr/','Manoir de Bareit · Histoire et photographies du domaine']
+ ['https://www.bareit.fr/','Manoir de Bareit · Histoire et photographies du domaine'],
+ ['https://remonterletemps.ign.fr/','IGN · Remonter le temps et photographies aériennes historiques'],
+ ['https://dinamis.data-terra.org/diffusion-open-data-couvertures-france/','SPOT 6-7 © Airbus · DINAMIS, orthorectification IGN']
 ]
 export const photos=[
  ['fouilles.jpg','À l’entrée de la grotte','Vers 1897','Deux hommes posent sous le surplomb de la grotte du Pape à la fin des fouilles de Piette et Laporterie. Trois ans plus tôt, les deux chercheurs y avaient mis au jour la Dame à la capuche.','Attribuée à Louis de Laporterie','Grotte du Pape à Brassempouy, fin des fouilles de Piette et Laporterie, vers 1897.jpg'],
  ['bourg.jpg','Dans la rue du bourg','Vers 1900–1920','Sur cette carte postale, les lignes des façades et des toits convergent vers le clocher. Le relief de la colline a laissé peu de place aux rues transversales.','Marcel Delboy','Brassempouy (Landes) - Bourg.jpg'],
  ['planche.png','La Dame de face et de profil','1909','Le rapport de la Smithsonian Institution juxtapose deux vues du visage. Sur le profil, on distingue le quadrillage qui a donné son nom à la Dame à la capuche.','George Grant MacCurdy','Smithsonian Report (1909), 0655.png'],
- ['../data/ancien.png','La colline vue du ciel','1950–1965 et aujourd’hui','Faites glisser le séparateur. Les parcelles agricoles ont changé de forme, tandis que le village suit toujours la crête. Les deux photographies couvrent la même emprise.','IGN · Géoplateforme',null],
+ ['../data/ancien.png','La colline vue du ciel','29 juin 1957 et 21 août 2024','Faites glisser le séparateur pour suivre les limites des champs et la rue du Musée. Ouvrez la frise pour explorer les autres vols de l’IGN et les images satellites SPOT.','IGN · Géoplateforme',null],
  ['dame.jpg','Un visage dans l’ivoire','Cliché de 2012','Sculptée dans de l’ivoire de mammouth, la tête mesure seulement 3,65 cm. Des tresses, une résille ou une capuche ? Les entailles du quadrillage laissent plusieurs interprétations possibles.','BastienM','Dame de Brassempouy.jpg','3.0'],
  ['parvis.jpg','La Dame en plein air','2007','Cette reproduction monumentale du musée permet de lire de loin les lignes du petit visage gravettien. Observez le front, les arcades et l’absence de bouche dessinée.','Jibi44','Brassempouy 2.JPG','3.0'],
  ['eglise.jpg','La tour-porche','2010','Les baies jumelées, l’horloge et la flèche de pierre se superposent au-dessus du passage. Comparez cette vue avec la carte postale du bourg.','Mimajo37','Brassempouy 01.JPG','3.0'],
