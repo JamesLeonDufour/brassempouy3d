@@ -27,7 +27,7 @@ function shape(ctx,rings){
   for(const ring of rings){path(ctx,ring,.1);ctx.closePath()}
 }
 
-export function planViewer(canvas,panel,data,move,close) {
+export function planViewer(canvas,panel,data,move,close,visit) {
   const ctx=canvas.getContext('2d')
   let records,selected,mode='parcelles',scale=1,info
   const get=id=>panel.querySelector('#'+id)
@@ -41,6 +41,12 @@ export function planViewer(canvas,panel,data,move,close) {
     const values=[p.contenance!=null?Number(p.contenance).toLocaleString('fr-FR')+' m²':null,
       p.id?'Réf. '+p.id:null,p.echelle?'Échelle au 1/'+p.echelle:null,
       p.updated?'Mise à jour le '+p.updated.split('-').reverse().join('/'):null]
+    if(mode==='batiments'){
+      const id=records.batiments.indexOf(record)
+      const model=data.buildings.find(b=>b[0]===id)
+      if(model) values.push((model[4]?'Hauteur IGN':'Hauteur estimée')+' '+(model[1]/10).toLocaleString('fr-FR')+' m')
+      if([44,45,46,47,136,137,145].includes(id))values.push('Modèle architectural sur mesure')
+    }
     info.replaceChildren()
     const heading=document.createElement('h3')
     heading.textContent=name(mode,p)
@@ -50,6 +56,17 @@ export function planViewer(canvas,panel,data,move,close) {
       row.textContent=t
       info.append(row)
     }
+    const manor=p.id==='40054000AA0098'||(mode==='batiments'&&[44,45,46,47].includes(records.batiments.indexOf(record)))
+    if(manor)heading.textContent+=' · Manoir de Bareit'
+    const target=document.createElement('button')
+    target.className='primary'
+    target.innerHTML=icon('cube')+'Voir dans le village'
+    target.onclick=()=>{
+      if(manor){visit({place:6});return}
+      const b=record[2]
+      visit({x:b.x,z:b.z,d:Math.max(105,Math.min(3800,Math.max(b.right-b.left,b.bottom-b.top)*2.65))})
+    }
+    info.append(target)
   }
   async function open(){
     if(records)return
@@ -61,7 +78,7 @@ export function planViewer(canvas,panel,data,move,close) {
       <label for="layer">Couche cadastrale</label>
       <select id="layer">${Object.entries(labels).map(([k,title])=>'<option value="'+k+'">'+title+' ('+records[k].length+')</option>').join('')}</select>
       <label for="query">Section et numéro de parcelle</label>
-      <form><input id="query" placeholder="Ex. AA 78" autocomplete="off" maxlength="24" required><button class="primary" type="submit">Trouver</button></form></details>
+      <form><input id="query" placeholder="Ex. AA 98" autocomplete="off" maxlength="24" required><button class="primary" type="submit">Trouver</button></form></details>
       <div id="result" aria-live="polite"></div><button id="whole" class="secondary">${icon('map')}Toute la commune</button><small>DGFiP · Septembre 2026 · Plan indicatif</small>`
     info=get('result')
     panel.querySelector('.close').onclick=close
@@ -80,7 +97,7 @@ export function planViewer(canvas,panel,data,move,close) {
       const parts=key.match(/^([A-Z]+)0*(\d+)$/)
       const result=records.parcelles.find(([p])=>p.id===key||
         (parts&&p.section===parts[1]&&Number(p.numero)===Number(parts[2])))
-      if(!result){info.textContent='Aucune parcelle trouvée. Vérifiez la section et le numéro.';return}
+      if(!result){show(null);move({});info.textContent='Aucune parcelle trouvée. Vérifiez la section et le numéro.';return}
       get('layer').value=mode='parcelles'
       show(result)
       const b=result[2],d=Math.max(95,(b.right-b.left)*2.1,(b.bottom-b.top)*2.1)
@@ -155,5 +172,9 @@ export function planViewer(canvas,panel,data,move,close) {
     if(innerWidth<740)panel.querySelector('details').open=false
     move({})
   }
-  return {open,draw,pick}
+  function find(value){
+    get('query').value=value
+    panel.querySelector('form').requestSubmit()
+  }
+  return {open,draw,pick,find}
 }

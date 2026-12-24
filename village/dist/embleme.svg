@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
- <circle cx="32" cy="32" r="31" fill="#faf6e9"/>
- <circle cx="44" cy="22" r="7" fill="#e99a54"/>
- <path fill="#294f43" d="M7 39q6-5 14-4v-9l7-18 6 18v6l10 4v5q-14-6-37 0zm19-9v5h3v-5q-1-3-3 0Z" fill-rule="evenodd"/>
- <path d="M7 44q22-10 45 7l-6 5Q25 41 10 48Z" fill="#53805e"/>
- <path fill="#294f43" d="M13 51q15-3 29 7-18 5-29-7ZM39 35q8-5 19-4l-1 6q-5-1-12 1Zm10 5 8-1-4 9-9-6Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+ <title>Brassempouy en 3D · La Dame à la capuche</title>
+ <circle cx="40" cy="40" r="39" fill="#fcf5dd"/>
+ <circle cx="40" cy="40" r="35.5" stroke="#b65c39"/>
+ <path fill="#224738" d="M37 68q5-10 2-20l-10 2q-6 0-5-8l-3-3 5-11q0-16 17-17c17 0 22 17 20 33l-7 14Z"/>
+ <path fill="#fcf5dd" d="m27 31 5-2q8 1 11 10l-6-5q-5-3-10-3m6 22 9-5-1 14 7-5-9 10Z"/>
+ <g stroke="#f8dfa7" stroke-width="1.7" stroke-linecap="round">
+ <path d="M28 25q12-1 17 9l2 20 8 1m-25-35q9-2 17 6l12-3M35 15q8 1 13 7l7-4M42 13q13 6 16 28l-2 10M33 21l4 4m0-4 4 5m1-3q10 10 10 29M48 33l13-3m-12 9 12-2m-11 8 10-1m-10 6h8"/>
+ </g>
 </svg>

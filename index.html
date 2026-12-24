@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brassempouy en 3D · Landes</title>
+  <meta name="description" content="Explorez le village de Brassempouy, le manoir de Bareit et le PréhistoSite. Jouez au Carnet de la Dame.">
+  <link rel="icon" href="./village/dist/embleme.svg">
+  <script>
+    const site = new URL('./village/dist/', location.href)
+    site.search = location.search
+    site.hash = location.hash
+    location.replace(site)
+  </script>
+</head>
+<body><a href="./village/dist/">Visiter Brassempouy en 3D</a></body>
+</html>

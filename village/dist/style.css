@@ -95,6 +95,11 @@ dialog h2{font-size:clamp(1.95rem,3vw,2.7rem);margin-top:0}
 .art{position:relative;display:grid;place-items:center;min-height:320px;height:min(54dvh,520px);overflow:hidden;background:#eae5d8}
 .art img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
 .art.compare{max-width:100%;aspect-ratio:1;margin:auto;min-height:0;max-height:calc(93vw * .62)}
+#enlarge{position:absolute;bottom:15px;right:15px;width:40px;height:40px}
+dialog.large{width:95vw}
+.large .gallery-head,.large .thumbs,.large article{display:none}
+.large .gallery-body{display:block}
+.large .art{height:90dvh}
 .art input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
 .art.compare:focus-within{outline:4px solid #d88a57;outline-offset:-4px}
 .art i{height:100%;position:absolute;left:50%;width:3px;background:white;box-shadow:0 0 4px #0005}
@@ -113,6 +118,7 @@ dialog h2{font-size:clamp(1.95rem,3vw,2.7rem);margin-top:0}
 #parcel input,#parcel select{width:100%;background:#fff;border:1px solid #bec9bb;border-radius:11px;padding:11px 9px}
 #parcel form{display:flex;gap:6px}
 #parcel form .primary{padding:0 15px;height:45px}
+#result .primary{margin-top:10px;width:100%}
 #result{margin-top:13px;font-size:.95rem;line-height:1.55}
 #parcel p{margin:14px 0;font-size:.95rem}
 #parcel h3{margin-bottom:5px}
@@ -168,6 +174,13 @@ dialog h2{font-size:clamp(1.95rem,3vw,2.7rem);margin-top:0}
   #story,#parcel{transform:none;top:auto;bottom:15px;width:calc(100% - 28px);max-height:43dvh;border-radius:19px}
   #story .story-img{display:none}
   .panel-body,#parcel{padding:18px}
+  #storyCover{display:none}
+  #story .eyebrow{display:block;padding-right:25px}
+  #story h2{padding-right:17px}
+  #parcel .primary,#parcel .secondary{height:40px}
+  #parcel #result{margin-top:8px}
+  #parcel h3{margin-top:6px}
+  .thumbs{scrollbar-width:thin}
   #story h2,#parcel h2{font-size:1.45rem;margin:6px 0}
   #story p{font-size:.95rem;line-height:1.42;margin-bottom:14px}
   .reading footer,.reading #credits,.reading #controls,.cadastre #credits{display:none}
@@ -205,4 +218,16 @@ dialog h2{font-size:clamp(1.95rem,3vw,2.7rem);margin-top:0}
   #views{width:68vw;left:auto;right:0;overflow:auto;padding:6px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-
+#game{background:#ffdf91;color:#423418}
+#game:hover{background:#ffc65e}
+.angles{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 15px}
+.angles button{height:38px;font-size:.82rem;padding:0 8px}
+.angles #findManor{text-decoration:underline;padding:0 4px}
+@media(min-width:951px) and (max-width:1170px){nav button{padding:0 12px}#views{left:54%;gap:9px}.view{width:93px}}
+@media(min-width:741px) and (max-width:950px){#views{width:calc(100% - 175px);overflow:auto;padding:7px;scrollbar-width:none;gap:9px}.view{min-width:92px}}
+@media(max-width:740px){nav button{font-size:.815rem;padding:0 9px;gap:4px}nav button svg{width:16px}}
+@media(max-width:410px){nav button:not(#game) svg{display:none}}
+@media(max-width:351px){nav button{padding:0 6px;font-size:.76rem}}
+.playing header,.playing footer,.playing #controls,.playing #pins,.playing #sources{display:none}
+.playing #credits{font-size:.68rem;pointer-events:none}
+#quest{position:absolute;inset:0;z-index:2;touch-action:none}

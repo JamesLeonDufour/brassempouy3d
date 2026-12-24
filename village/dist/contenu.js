@@ -1,4 +1,6 @@
 const icons={
+ game:'M8 6h8c3 0 4 3 5 7l1 5c0 3-3 3-5 1l-2-3H9l-2 3c-2 2-5 2-5-1l1-5c1-4 2-7 5-7ZM6 11h4m-2-2v4m7-1h.1m2-2h.1',
+ manor:'M2 21h20M4 20V9l3-4 3 4v11m0-10h10v10M4 9h6m-3 3v2m6-1v1m4-1v1m-3 6v-3h2v3M10 10l2-4h6l2 4',
  cube:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
  map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17',
  museum:'M2 9h20L12 3ZM5 12v6M10 12v6M14 12v6M19 12v6M2 21h20',
@@ -33,9 +35,11 @@ export const places=[
  {title:'Les grottes',name:'Grotte du Pape',icon:'cave',view:[-1932,550,-.31,.40,76],anchor:[-1932,550,10],image:0,
   label:'Site archéologique · 1894',text:'Dans cette grotte, Édouard Piette et Joseph de Laporterie ont découvert la Dame à la capuche en 1894. Le sentier depuis le musée mesure 3,5 km à l’aller. La visite du site protégé se fait avec un guide du PréhistoSite.'},
  {title:'La mairie',name:'Mairie',icon:'flag',view:[-43,40,2.62,.65,92],anchor:[-41,41,9],image:7,
-  label:'Vie du village',text:'La mairie occupe l’ancien château du comte de Poudenx. Depuis la cour, passez sous le porche en pierre pour retrouver le parvis de la Maison de la Dame.'}
+  label:'Vie du village',text:'La mairie occupe l’ancien château du comte de Poudenx. Depuis la cour, passez sous le porche en pierre pour retrouver le parvis de la Maison de la Dame.'},
+ {title:'Le manoir',name:'Manoir de Bareit',icon:'manor',view:[35,294,-2.28,.61,91,3],anchor:[25.7,279.4,9.3],image:10,
+  label:'Rue du Musée · AA 98',text:'Sur l’angle de la rue, une tourelle relie la façade aux volets rouges et l’aile à trois lucarnes. La partie la plus ancienne du manoir remonte à 1750. Passez côté cour pour repérer le porche surmonté d’une chambre. La propriété est privée.'}
 ]
-export const tour=[0,1,5,2,3,4]
+export const tour=[0,6,1,5,2,3,4]
 export const visit='https://www.prehistoire-brassempouy.fr/decouvrir-le-prehistosite/'
 export const sources=[
  [visit+'le-musee','PréhistoSite de Brassempouy'],[visit+'l-archeoparc','ArchéoParc'],[visit+'le-site-archeologique-des-grottes-du-pape','Grottes du Pape'],
@@ -45,7 +49,8 @@ export const sources=[
  ['https://cadastre.data.gouv.fr/datasets/cadastre-etalab','DGFiP et Etalab, cadastre de septembre 2026'],
  ['https://geoservices.ign.fr/','IGN, BD TOPO®, RGE ALTI® et vues aériennes'],
  ['https://www.openstreetmap.org/copyright','© les contributeurs d’OpenStreetMap, ODbL'],
- ['https://www.etalab.gouv.fr/licence-ouverte-open-licence/','Licence Ouverte 2.0']
+ ['https://www.etalab.gouv.fr/licence-ouverte-open-licence/','Licence Ouverte 2.0'],
+ ['https://www.bareit.fr/','Manoir de Bareit · Histoire et photographies du domaine']
 ]
 export const photos=[
  ['fouilles.jpg','À l’entrée de la grotte','Vers 1897','Deux hommes posent sous le surplomb de la grotte du Pape à la fin des fouilles de Piette et Laporterie. Trois ans plus tôt, les deux chercheurs y avaient mis au jour la Dame à la capuche.','Attribuée à Louis de Laporterie','Grotte du Pape à Brassempouy, fin des fouilles de Piette et Laporterie, vers 1897.jpg'],
@@ -57,7 +62,8 @@ export const photos=[
  ['eglise.jpg','La tour-porche','2010','Les baies jumelées, l’horloge et la flèche de pierre se superposent au-dessus du passage. Comparez cette vue avec la carte postale du bourg.','Mimajo37','Brassempouy 01.JPG','3.0'],
  ['mairie.jpg','Le passage de la mairie','2006','Au-delà de l’arche de la mairie, des silhouettes de statuettes préhistoriques ponctuent le parvis. Le musée se trouve juste en contrebas.','PePeEfe','Brassempouy Mairie Maison de la Dame.JPG','3.0'],
  ['campagne.jpg','Le village sur sa crête','2026','Depuis le sud, le clocher est visible au-dessus des toits de tuiles. Au premier plan, les pentes descendent vers les champs et les bosquets.','BotaFlo','Brassempouy panorama-village 20260704 172549.jpg','CC0'],
- ['moulage.jpg','Sur le parvis du musée','Maison de la Dame','Trois reproductions se dressent au-dessus des gradins. Elles rappellent que les fouilles de Brassempouy ont livré neuf statuettes, dont la célèbre Dame à la capuche.','Julien 31','Brassempouy dc.jpg','3.0']
+ ['moulage.jpg','Sur le parvis du musée','Maison de la Dame','Trois reproductions se dressent au-dessus des gradins. Elles rappellent que les fouilles de Brassempouy ont livré neuf statuettes, dont la célèbre Dame à la capuche.','Julien 31','Brassempouy dc.jpg','3.0'],
+ ['bareit.jpg','Les volets de Bareit','4 juillet 2026','Depuis la rue du Musée, on distingue les corbeaux sous la corniche de la tourelle, les ouvertures étroites et les trois frontons triangulaires des lucarnes. Comparez-les à la maquette de la parcelle AA 98.','BotaFlo','Brassempouy batiment-144 Rue du Musee 20260704 205259.jpg','CC0']
 ]
 export const link=(url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
 export function credit([,,,,author,file,licence]){

@@ -1,3 +1,4 @@
+import {bareit} from './bareit.js'
 import {random,clamp} from './terrain.js'
 
 const {cos,sin,PI,hypot,abs,min,max}=Math
@@ -13,22 +14,10 @@ function parse(p) {
   for(let i=0;i<p.length;i+=2) ring.push([p[i]*.1,p[i+1]*.1])
   return ring
 }
-function clip(pts,fn) {
-  const res=[]
-  let prev=pts.at(-1),d=fn(prev)
-  for(const p of pts){
-    const t=fn(p)
-    if((d>=0)!==(t>=0)) res.push(prev.map((x,k)=>x+(p[k]-x)*d/(d-t)))
-    if(t>=0)res.push(p)
-    d=t
-    prev=p
-  }
-  return res
-}
 // Positions et couleur pré-éclairée dans un unique tampon intercalé de 16 octets par sommet.
-export function makeVillage(data,alt,trees) {
+export function makeVillage(data,alt,trees,actor) {
   const rand=random(81267),pick=list=>list[Math.floor(rand()*list.length)]
-  let buffer=new ArrayBuffer(16*262144),f=new Float32Array(buffer),u=new Uint8ClampedArray(buffer)
+  let buffer=new ArrayBuffer(actor?65536:16*524288),f=new Float32Array(buffer),u=new Uint8ClampedArray(buffer)
   let offset=0
   function vertex(p,r,g,b,kind) {
     if(offset+4>f.length) {
@@ -141,78 +130,74 @@ export function makeVillage(data,alt,trees) {
           rect(u-.51,v,.39,t,shutter,.105)
           rect(u+1.15,v,.39,t,shutter,.105)
           rect(u-.15,v-.13,1.32,.14,0xb8a081,.15)
+          for(const dx of [-.51,1.15])for(const dy of [.2,t-.25])rect(u+dx,v+dy,.38,.055,0x483524,.135)
+          if(!j&&rand()<.26){
+            const [X,Y,Z]=p(u+.5,v-.18,.29)
+            box(X,Z,Y,1.09,.36,.25,0xb04e2a,a)
+            for(let k=0;k<4;k++){
+              const [x,y,z]=p(u+.12+k*.25,v+.04,.29)
+              box(x,z,y,.29,.28,.21,0x507336,a)
+              box(x,z,y+.17,.16,.16,.12,k%2?0xffab94:0xdf3740,a)
+            }
+          }
         }
       }
     }
   }
-  function house([index,height,angle,poly]) {
-    if(index===145||index===136||index===137)return
-    const p=parse(poly),a=angle*.001,ca=cos(a),sa=sin(a)
-    const us=p.map(([x,z])=>x*ca+z*sa),vs=p.map(([x,z])=>-x*sa+z*ca)
-    const U=(min(...us)+max(...us))/2,V=(min(...vs)+max(...vs))/2
-    const x=U*ca-V*sa,z=U*sa+V*ca,w=max(...us)-min(...us),d=max(...vs)-min(...vs)
-    const y=alt(x,z),h=height*.1,E=y+h,near=hypot(x,z)<310
-    const color=pick(palettes.walls),tiles=pick(palettes.tiles),shutter=pick(palettes.shutters)
-    const slope=near?.397:.32,hip=rand()<.47?.94:3.3
+  function house([index,height,angle,poly,,roof,base,top,usage]) {
+    if([44,45,46,47,145,136,137].includes(index))return
+    const p=parse(poly),a=angle*.001
+    const x=p.reduce((n,q)=>n+q[0],0)/p.length,z=p.reduce((n,q)=>n+q[1],0)/p.length
+    const y=alt(x,z),h=height*.1,near=hypot(x,z)<370
+    const E=base!=null&&abs(base/10-y-h)<3?max(base/10,y+2):y+h
+    const color=usage===1?0xcabb97:pick(palettes.walls)
+    const tiles=usage===1?0x858783:pick(palettes.tiles),shutter=pick(palettes.shutters)
     for(let i=0;i<p.length;i++){
       const [x0,z0]=p[i],[x1,z1]=p[(i+1)%p.length]
       const b=min(y-2.8,alt(x0,z0)-1,alt(x1,z1)-1)
-      const wall=(low,high,col)=>face([[x0,low,z0],[x0,high,z0],[x1,high,z1],[x1,low,z1]],col)
-      wall(b,E,color)
-      if(near){
-
-        const wa=Math.atan2(z1-z0,x1-x0)
-        if(h>2.65&&w*d>25)facade(x0,z0,y,wa,hypot(z1-z0,x1-x0),h,true,shutter)
-        const l=hypot(x1-x0,z1-z0)
-        if(l>1.3)box((x0+x1)/2,(z0+z1)/2,E-.21,l+.26,.47,.23,tiles,wa)
+      const wall=(low,high,col,kind)=>face([[x0,low,z0],[x0,high,z0],[x1,high,z1],[x1,low,z1]],col,kind)
+      wall(b,E,color,5)
+      const wa=Math.atan2(z1-z0,x1-x0),l=hypot(x1-x0,z1-z0)
+      const mx=(x0+x1)/2,mz=(z0+z1)/2,ground=alt(mx,mz)
+      if(l>3&&E-ground>2.65){
+        if(!usage)facade(x0,z0,max(ground-.15,y-.75),wa,l,E-max(ground-.15,y-.75),near,shutter)
+        else if(l>5&&near){
+          box(mx,mz,ground-.3,3,.17,min(E-ground-.1,3.8),0x6a5946,wa)
+          box(mx,mz,ground-.3,.07,.22,min(E-ground-.1,3.8),0xb48d68,wa)
+        }
+      }
+      if(near&&l>1){
+        box(mx,mz,E-.31,l+.15,.26,.18,0x926a50,wa)
+        box(mx,mz,E-.16,l+.35,.5,.18,tiles,wa)
+        box(mx,mz,ground-1,l,.12,1.38,0xc0a580,wa)
+        if(l>4){
+          for(let k=0;k<(E-ground)/.48-1;k++){
+            const [X,Y,Z]=point(x0,z0,wa,.16,E-.71-k*.48,0)
+            box(X,Z,Y,k%2?.38:.54,.11,.44,k%3?0xffebc8:0xe9ceae,wa)
+          }
+        }
       }
     }
-    // Quatre plans inclinés découpés suivant le contour cadastral.
-    const corners=us.map((u,i)=>[(u-U)*(1+.5/w),(vs[i]-V)*(1+.5/d)])
-    const dist=[p=>d/2+.25-p[1],p=>d/2+.25+p[1],
-      p=>(w/2+.25-p[0])*hip,p=>(w/2+.25+p[0])*hip]
-    // Prolonger les murs sous les noues des empreintes en L et en U.
-    // Les segments sont coupés aux intersections avec les arêtes du toit.
-    const above=p=>max(0,min(...dist.map(f=>f(p))))*slope
-    const inside=([u,v])=>{
-      let value=false
-      for(let i=0;i<corners.length;i++){
-        const [x0,z0]=corners[i],[x1,z1]=corners[(i+1)%corners.length]
-        if((z0>v)!==(z1>v)&&u<x0+(x1-x0)*(v-z0)/(z1-z0))value=!value
-      }
-      return value
+    // Les nœuds du squelette droit encodent la distance au bord du toit.
+    const [nodes,tris,ridges]=roof
+    const pts=p.map(([x,z])=>[x,E,z])
+    let inset=0
+    for(let i=2;i<nodes.length;i+=3)inset=max(inset,nodes[i]/100)
+    const slope=usage===1?.24:top!=null&&top/10>E+.45?clamp((top/10-E)/inset,.29,.62):.41
+    for(let i=0;i<nodes.length;i+=3)pts.push([nodes[i]/100,E+nodes[i+2]/100*slope,nodes[i+1]/100])
+    for(let i=0;i<tris.length;i+=3)face([pts[tris[i]],pts[tris[i+1]],pts[tris[i+2]]],tiles,usage===1?1:2,1,true)
+    if(!near)return
+    for(let i=0;i<ridges.length;i+=2){
+      const A=pts[ridges[i]],B=pts[ridges[i+1]],dx=B[0]-A[0],dz=B[2]-A[2],len=hypot(dx,dz)
+      if(len<.48)continue
+      const side=([x,y,z],r)=>[x-dz*r/len,y+(r===0?.135:.015),z+dx*r/len]
+      for(const r of [-.125,.125])face([side(A,r),side(B,r),side(B,0),side(A,0)],0xe29b6d,1,.95,true)
     }
-    for(let i=0;i<p.length;i++){
-      const n=(i+1)%p.length
-      const start=[us[i]-U,vs[i]-V],end=[us[n]-U,vs[n]-V]
-      const cuts=[0,1]
-      for(let j=0;j<4;j++)for(let k=0;k<j;k++){
-        const s=dist[j](start)-dist[k](start),t=dist[j](end)-dist[k](end)
-        if(s*t<0)cuts.push(s/(s-t))
-      }
-      cuts.sort((a,b)=>a-b)
-      const lerp=t=>start.map((v,k)=>v+(end[k]-v)*t)
-      for(let j=1;j<cuts.length;j++){
-        const l=lerp(cuts[j-1]),r=lerp(cuts[j])
-        const v=(p,h)=>point(x,z,a,p[0],E+h,p[1])
-        face([v(l,-.05),v(l,above(l)),v(r,above(r)),v(r,-.05)],color)
-      }
-    }
-    for(const plane of dist) {
-      let r=corners
-      for(const other of dist)if(plane!==other&&r.length)r=clip(r,p=>other(p)-plane(p))
-      if(r.length>2)face(r.map(p=>point(x,z,a,p[0],E+plane(p)*slope,p[1])),tiles,2,1,true)
-    }
-    if(near && d>2.2){
-      const ridge=w-d/hip
-      if(ridge>0&&[-.5,-.25,0,.25,.5].every(n=>inside([n*ridge,0])))
-        box(x,z,E+slope*(d/2+.25)-.05,ridge+.22,.2,.17,0xe08a59,a,2)
-      if(w>6&&rand()>.21&&inside([w*.21,d*.18])) {
-        const [cx,cy,cz]=point(x,z,a,w*.21,E+(d*.32)*slope,d*.18)
-        box(cx,cz,cy-1,.85,.85,2.45,color,a)
-        box(cx,cz,cy+1.35,1.03,1.03,.22,0x985039,a)
-        box(cx,cz,cy+1.57,.58,.58,.34,0xb95f3b,a)
-      }
+    if(!usage&&inset>2.6&&rand()>.21){
+      const [cx,cy,cz]=pts.find(q=>q[1]>=E+slope*inset*.65)
+      box(cx,cz,cy-1,.85,.67,2.1,color,a)
+      box(cx,cz,cy+1,1.02,.84,.21,0x985039,a)
+      for(const j of [-.21,.21])frustum(cx+j*cos(a),cz+j*sin(a),cy+1.2,.15,.13,.37,8,0xb95f3b)
     }
   }
   function church() {
@@ -405,11 +390,33 @@ export function makeVillage(data,alt,trees) {
       for(const j of [a,a+2.6])crown(x+cos(j)*h*.254,y+.17*h,z+sin(j)*h*.254,h*.25,h*(.42+.2*rand()),c,2)
     }
   }
+  const tools={point,face,box,gable,frustum,crown,tree,rand,alt}
+  if(actor){
+    actor(tools)
+    return {vertices:u.subarray(0,offset*4)}
+  }
   terrain()
   const groundEnd=offset/4
   for(const h of data.buildings)house(h)
+  bareit(tools)
   church()
   museum()
-  for (const t of trees)if(hypot(t[0]+1932,t[1]-550)>68)tree(t)
-  return {vertices:u.subarray(0,offset*4),groundEnd}
+  // Réunir les bois par secteurs pour écarter ceux qui sont invisibles.
+  const cells=new Map(),groups=[]
+  for(const t of trees){
+    if(hypot(t[0]+1932,t[1]-550)<=68)continue
+    const x=Math.floor(t[0]/300)*300+150,z=Math.floor(t[1]/300)*300+150
+    const key=x+':'+z
+    if(!cells.has(key))cells.set(key,{x,z,items:[]})
+    cells.get(key).items.push(t)
+  }
+  const forestStart=offset/4
+  let shadowEnd=forestStart
+  for(const {x,z,items} of [...cells.values()].sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z))){
+    const first=offset/4
+    for(const t of items)tree(t)
+    groups.push({first,count:offset/4-first,x,z})
+    if(abs(x)<390&&abs(z)<390)shadowEnd=offset/4
+  }
+  return {vertices:u.subarray(0,offset*4),groundEnd,shadowEnd,forestStart,groups}
 }

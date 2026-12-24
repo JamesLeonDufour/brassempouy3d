@@ -1,0 +1,148 @@
+# Brassempouy en 3D
+
+Visite web de Brassempouy, commune des Landes, code postal 40330, code INSEE 40054. Le projet associe une maquette WebGL de plein air, un musée photographique, un parcours guidé, un jeu d’exploration et le plan cadastral communal. Toute l’interface est en français.
+
+**Le site prêt à servir se trouve dans `dist/`.** Il fonctionne sans compilation, sans clé d’API, sans compte utilisateur et sans serveur de données. Le relief, les photos, les polices et les informations cadastrales sont livrés localement. Les liens documentaires ouvrent les sites d’origine.
+
+## Lancer la visite
+
+Dans le dossier contenant ce README, avec Python 3 installé, exécuter la commande suivante.
+
+```powershell
+python -m http.server 8433 --bind 127.0.0.1 --directory dist
+```
+
+Ouvrir [la visite locale](http://127.0.0.1:8433/) dans un navigateur récent. Utiliser Ctrl+C dans le terminal pour arrêter le serveur. Si le port est déjà pris, choisir un autre numéro dans la commande et dans l’adresse.
+
+L’ouverture de `index.html` par double-clic ne permet généralement pas de charger les modules JavaScript et les données. Le navigateur doit prendre en charge les modules ES, Fetch et `DecompressionStream('gzip')`. WebGL est nécessaire à la vue en relief. À défaut, un plan interactif conserve les lieux, les archives et le cadastre.
+
+## Parcourir le village
+
+| Action | Commande |
+| --- | --- |
+| Déplacer le point de vue | Glisser avec le bouton gauche, un doigt ou les touches directionnelles |
+| Tourner et incliner | Glisser avec le bouton droit, maintenir Maj en glissant, ou utiliser Maj et les touches directionnelles. Sur écran tactile, pivoter et glisser à deux doigts |
+| Zoomer | Molette, pincement, touches + et − ou boutons de zoom |
+| S’orienter | Boussole pour le nord, cible ou touche Début pour le bourg |
+| Explorer un lieu | Cliquer sur son repère. Une vignette déplace la caméra, une seconde sélection ouvre la fiche |
+| Changer la lumière | Bouton soleil pour passer du jour au couchant puis à la nuit |
+| Fermer une fiche ou une fenêtre | Croix ou touche Échap |
+
+La **visite guidée** suit le bourg, le manoir de Bareit, l’église Saint-Saturnin, la mairie, le PréhistoSite, l’ArchéoParc et la grotte du Pape. Les six vignettes sont calculées à partir de la maquette. La visite avance au rythme du lecteur. Sur mobile, faire défiler la bande des vues horizontalement.
+
+Le **musée** réunit onze notices. Les boutons et les touches gauche et droite changent de document. L’icône dans la photographie permet de l’agrandir. Sur la quatrième notice, déplacer la séparation pour comparer les prises de vue aériennes de 1950–1965 et de la couche contemporaine de l’IGN. L’année précise de la prise de vue récente n’est pas identifiée. La galerie est une exposition documentaire virtuelle. L’intérieur des salles du musée n’est pas modélisé.
+
+Dans **Cadastre**, choisir une couche puis cliquer sur un élément. Rechercher une parcelle avec `AA 78`, `AA0078` ou `40054000AA0078`. La fiche donne la contenance cadastrale de 5 261 m². Choisir « Voir dans le village » pour survoler le secteur. La couche Bâtiments indique si la hauteur est issue de l’IGN ou estimée. Le bouton « Toute la commune » étend le plan aux limites communales.
+
+### Manoir de Bareit · AA 98
+
+Le [raccourci du manoir](https://jamesleondufour.github.io/brassempouy3d/village/dist/#bareit) ouvre la vue aérienne. Cliquer sur le repère pour accéder aux vues côté rue, côté cour et sur le porche. « AA 98 ↗ » affiche les 3 667 m² de la parcelle 40054000AA0098. Le plan permet aussi de rechercher `AA98` puis de revenir à la vue 3D dédiée. La photo de rue est la onzième notice du musée.
+
+### Le carnet de la Dame
+
+Choisir **Jouer** ou ouvrir [le jeu](https://jamesleondufour.github.io/brassempouy3d/village/dist/#jeu). Une promenade fictive relie sept haltes. On observe les lucarnes à Bareit, on recompose la carte postale rue du Musée, on retrouve des paires à la mairie, on règle l’horloge de l’église, on complète une étiquette au musée, on vise une cible à l’ArchéoParc et on ouvre le carnet des fouilles près de la grotte. Les quatre chiffres gagnés s’affichent dans le carnet.
+
+- Les flèches, ZQSD, WASD ou le joystick déplacent le personnage. Le nord reste en haut. Les points dorés indiquent le chemin. Cliquer sur le petit plan change son échelle.
+- « Suivre » ou E ramène sur le chemin puis conduit à l’activité. « Arrêter » rend la main. À proximité, « Examiner » ou E ouvre l’énigme. C, Échap ou l’emblème ouvrent le carnet. La croix du jeu quitte la partie. Les énigmes incluent des indices et peuvent être retentées.
+- La visée manuelle remplace le défi chronométré. Avec la réduction des animations, le déplacement assisté devient immédiat et la visée manuelle est sélectionnée.
+- Le stockage local du navigateur conserve uniquement le nombre d’étapes terminées sous la clé `brassempouy-carnet-v1`. Une partie reprise repart du début du trajet en cours. Après la septième réussite, « Rejouer » remet le compteur à zéro. Sans stockage, la progression ne persiste pas après le rechargement.
+- Les collisions concernent les emprises bâties et les limites du terrain de jeu. La liaison avec les grottes est virtuelle. En dehors de WebGL, le parcours et les énigmes fonctionnent sur le plan. Les itinéraires de jeu ne donnent aucun droit d’accès aux propriétés privées ni au site archéologique.
+
+## Ce qui est mesuré et ce qui est interprété
+
+- Les 556 empreintes du plan cadastral alimentent la maquette. Le clocher, la nef et le musée utilisent trois emprises spécifiques. Le manoir de Bareit, son porche et ses annexes font l’objet d’un modèle particulier sur quatre emprises. Pour le reste du bâti, les pans sont calculés hors ligne à partir du squelette droit des contours. Le rendu utilise les altitudes IGN du bas et du haut du toit lorsqu’elles sont cohérentes avec le relief. Les pentes sont bornées et les cheminées, corniches, soubassements, menuiseries et plantations sont stylisés.
+- Pour chaque empreinte, le script cherche le bâtiment IGN dont le recouvrement est maximal. Il retient sa hauteur si le recouvrement dépasse 35 % de la surface cadastrale et si l’attribut est renseigné. On obtient 436 correspondances avec hauteur et 120 estimations. Les estimations valent 3 m pour une construction légère ou de moins de 80 m² et 5,8 m pour les autres.
+- Les hauteurs des monuments spéciaux sont adaptées à leur silhouette. Leurs volumes, les toits, les fenêtres, les cheminées, les couleurs des murs, le mobilier, l’entrée de la grotte, les animaux et les abris sont dessinés par le code. Leur apparence et leur position fine ne constituent pas un relevé architectural.
+- Les zones boisées proviennent de la BD TOPO®. La position individuelle des arbres, les plantations décoratives, la couleur des parcelles et les largeurs de chaussée sont indicatives. Les détails sont plus nombreux dans le bourg et près des grottes. Les maisons des communes voisines ne sont pas incluses.
+- L’échelle représente le voisinage du centre de la vue. La perspective fait varier l’échelle dans la maquette. Le cadastre est un plan indicatif, sans valeur de bornage, sans données de propriétaires ni itinéraire de randonnée. Pour une visite sur place, consulter le [PréhistoSite](https://www.prehistoire-brassempouy.fr/).
+
+## Données géographiques
+
+Le [cadastre Etalab](https://cadastre.data.gouv.fr/datasets/cadastre-etalab) est issu du plan cadastral informatisé de la DGFiP. Les huit couches GeoJSON consolidées du [millésime du 1er septembre 2026 pour la commune 40054](https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-09-01/geojson/communes/40/40054/) sont reprises intégralement en nombre d’entités. Le fichier du site contient les attributs des sources et des géométries reprojetées et arrondies. Les exports techniques bruts et les matrices nominatives ne sont pas inclus.
+
+| Couche | Entités | Usage |
+| --- | ---: | --- |
+| Bâtiments | 556 | Volumes et plan au sol |
+| Parcelles | 954 | Recherche, surfaces et contours |
+| Sections | 13 | Découpage cadastral |
+| Feuilles | 13 | Numéros de feuilles et échelles |
+| Lieux-dits | 33 | Noms et emprises |
+| Subdivisions fiscales | 314 | Sous-ensembles de parcelles |
+| Commune | 1 | Périmètre administratif du cadastre |
+| Préfixes de section | 1 | Préfixe de la commune |
+
+**IGN, Géoplateforme.** Les couches WFS `BDTOPO_V3:batiment` et `BDTOPO_V3:zone_de_vegetation` fournissent les hauteurs et les zones de végétation. Le service [WMS raster](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) fournit le RGE ALTI® en BIL flottant, les orthophotographies `ORTHOIMAGERY.ORTHOPHOTOS` et `ORTHOIMAGERY.ORTHOPHOTOS.1950-1965`. Les vues comparées couvrent environ 667 m de côté. Consultation des services le 24 décembre 2026. Attribution DGFiP, Etalab et IGN sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+
+**© [contributeurs d’OpenStreetMap](https://www.openstreetmap.org/copyright).** Extrait du 24 décembre 2026, routes, chemins, plans d’eau et stationnements via [l’API cartographique](https://api.openstreetmap.org/api/0.6/map?bbox=-0.749,43.602,-0.657,43.669). Les positions de repères ont aussi été recoupées sur OSM. La base dérivée `dist/data/osm.bin` est distribuée séparément sous [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Les tracés sont simplifiés. Le script de conversion est fourni.
+
+## Architecture et performances
+
+| Fichier | Responsabilité |
+| --- | --- |
+| `dist/index.html`, `style.css`, `embleme.svg` | Structure, commandes, apparence et adaptation aux écrans |
+| `dist/app.js` | Caméra, gestes, navigation, fiches, galerie et chargement |
+| `dist/contenu.js` | Lieux, prises de vue, collection, crédits et pictogrammes |
+| `dist/terrain.js` | Lecture des données, interpolation du relief, textures et implantation des arbres |
+| `dist/maquette.js` | Maillage des volumes, des édifices particuliers et du paysage |
+| `dist/bareit.js` | Manoir, pavillon à passage voûté, jardin et dépendances |
+| `dist/jeu.js`, `jeu.css` | Déplacements, caméra, carnet et sauvegarde |
+| `dist/parcours.js`, `enigmes.js` | Personnage 3D, tracés, collisions et activités |
+| `scripts/toitures.py` | Squelettes droits, triangulation contrainte et contrôle des surfaces |
+| `scripts/test-jeu.mjs` | Partie complète sur DOM simulé |
+| `dist/rendu.js` | Projection, shaders WebGL, ombres et filtrage des bois hors champ |
+| `dist/plan.js` | Cadastre Canvas 2D, recherche et sélection |
+| `scripts/donnees.py` | Acquisition et conversion géographique |
+| `scripts/archives.py` | Téléchargement des vues existantes et de leurs miniatures |
+| `scripts/verifier.mjs` | Tests reproductibles sur le site livré |
+
+Le premier chargement représente environ **410 ko** en additionnant les tailles des fichiers nécessaires avant compression HTTP. Le mode jeu ajoute environ 29 ko de code et de styles à la demande. Le jeu cadastral détaillé, environ 203 ko, est demandé à l’ouverture du plan. La galerie utilise des miniatures et appelle les vues détaillées à la demande. La totalité de `dist/` pèse environ 4,43 Mo, photos et licences comprises. Ces valeurs mesurent les fichiers, pas la mémoire vidéo ou le temps de rendu sur un appareil donné.
+
+Le rendu ne dépend d’aucune bibliothèque 3D externe. Les surfaces sont construites au lancement. Les sommets utilisent 16 octets par position et couleur. Les ombres sont calculées une fois sur le bourg. Les arbres sont regroupés par secteurs de 300 m pour ignorer ceux hors champ. Le rendu se fait pendant les transitions et en réponse aux interactions, avec une limite de 2,95 millions de pixels. La préférence système de réduction des animations supprime les vols de caméra.
+
+Le repère métrique local a pour origine 43,6344° N et 0,6947° O. Les abscisses croissent vers l’est, les ordonnées géographiques locales Z vers le sud. La conversion locale utilise 80 700 m par degré de longitude et 111 111 m par degré de latitude. L’axe Y vertical est exprimé par rapport à 124 m. Le relief est lissé puis échantillonné tous les 4 m sur 720 m et tous les 30 m sur 7,2 km. Ces choix conviennent à la visualisation communale.
+
+Les fichiers `.bin` contiennent du JSON UTF-8 compressé en gzip. Les contours cadastraux et OSM alternent X et Z en décimètres. Les champs et bois de la maquette utilisent le mètre. Les altitudes sont en cinquièmes de mètre. Une entrée de `buildings` contient l’index de l’empreinte, la hauteur en décimètres, l’orientation en milliradians, le contour, un indicateur de provenance IGN, la toiture, les deux altitudes de toit en décimètres relatifs et la catégorie d’usage (0 par défaut, 1 agricole ou industriel, 2 construction légère). Une toiture contient les triplets X, Z et distance au contour en centimètres des nœuds intérieurs, les indices des triangles et les paires d’indices des arêtes. Les sommets de bord précèdent les nœuds intérieurs. Le calcul de secours triangule à plat si le squelette reste invalide après une seconde tentative. Aucune des 556 empreintes de cette version n’a nécessité ce repli.
+
+## Reproduire et actualiser les données
+
+La génération des données est facultative. Les ressources déjà produites sont livrées. Pour les régénérer, se placer dans ce dossier avec Python 3.11 ou supérieur et un accès réseau. Procédure PowerShell testable sous Windows.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/donnees.py
+.\.venv\Scripts\python.exe scripts/archives.py
+```
+
+Les réponses intermédiaires sont mises en cache dans `.cache/`, hors publication. Pour interroger à nouveau les services, renommer ce répertoire avant de relancer. Le script des archives conserve les photos déjà présentes. Pour en remplacer une, déplacer le fichier et sa miniature dans une sauvegarde au préalable. Les services IGN et OSM évoluent, de sorte qu’un nouveau téléchargement peut changer les résultats.
+
+Pour un nouveau millésime cadastral, actualiser la constante `CAD`, renouveler le cache et contrôler sur le plan les indices 44 à 47, 136, 137 et 145 avant d’adapter les exceptions de `maquette.js` et `plan.js`. Les numéros d’ordre des bâtiments sont propres à cette extraction. Reporter les nouveaux comptes, les dates et les sources dans les tests, les crédits et cette documentation.
+
+## Vérification et mise en ligne
+
+Avec Node.js 22 récent ou 24, sans installation npm, lancer les vérifications depuis ce dossier.
+
+```powershell
+node scripts/verifier.mjs
+Get-ChildItem dist/*.js | ForEach-Object { node --check $_.FullName }
+```
+
+Le test vérifie les huit effectifs, l’unicité des références parcellaires, AA 78 et AA 98, les maillages de toit, les trajets du jeu, les 436 hauteurs, le relief, les coordonnées du maillage, la projection de la flèche sur trois formats, les photos et le budget de chargement initial. Il ne remplace pas un essai graphique.
+
+Pour la recette manuelle, vérifier le bourg, la rotation, les six vues, les sept étapes guidées, les trois ambiances, la galerie et le curseur avant/après. Essayer une recherche correcte puis une référence absente. Sélectionner une parcelle au clic, revenir en 3D, redimensionner la fenêtre et essayer une largeur de 390 pixels.
+
+Pour simuler une partie complète, installer la dépendance de test jsdom en dehors du site puis lancer le scénario. La bibliothèque n’est jamais chargée par la visite.
+
+```powershell
+npm.cmd install --prefix "$env:TEMP\brassempouy-verif-jeu" --ignore-scripts --no-audit --no-fund jsdom@26
+$env:NODE_PATH="$env:TEMP\brassempouy-verif-jeu\node_modules"
+node scripts/test-jeu.mjs
+```
+
+[GitHub Pages](https://jamesleondufour.github.io/brassempouy3d/) publie la racine de la branche `main`. Le point d’entrée redirige vers `village/dist/` en conservant les raccourcis `#bareit` et `#jeu`. Contrôler le déploiement après chaque envoi.
+
+Pour un autre hébergement, déposer **le contenu de `dist/`** à la racine d’un serveur statique en conservant ses sous-dossiers. Servir les modules en JavaScript et les `.bin` en binaire sans déclarer leur compression interne comme `Content-Encoding: gzip`. Le code décompresse lui-même cette couche. Le fichier `.openai/hosting.json` identifie le déploiement privé Sites. Ne pas exposer `.cache/` ou le dossier de travail complet.
+
+## Histoire, images et licences
+
+Les sources éditoriales et les crédits individuels figurent dans [SOURCES.md](SOURCES.md) et dans la rubrique d’information du site. Les deux exemples de navigation fournis, [Living BLC](https://livingblc.be/) et [LivEye](https://liveye.azarox.fi/), ont servi de références pour le survol et les changements de point de vue. Les fichiers de la maquette sont propres à Brassempouy.

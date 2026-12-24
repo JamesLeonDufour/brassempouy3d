@@ -10,7 +10,8 @@ const lessMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const closeButton='<button class="round close" aria-label="Fermer">'+icon('close')+'</button>'
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
 const startData=Promise.all([dataset('village'),dataset('osm')])
-let draw,alt,map,light=0,current=0,mode='explore',tourIndex=-1,noticeTimer
+let game,world,starting=false
+let draw,alt,map,light=0,current=0,mode='explore',noticeTimer
 let animation,raf,projectionNow,story=null
 const buttons=[],pins=[]
 function notify(text){
@@ -31,10 +32,10 @@ function placePins(view,w,h) {
     const [x,z,height]=places[i].anchor
     const [X,Y,depth]=view.project(x,alt(x,z)+height,z)
     const half=el.offsetWidth/2
-    const keyNear=(story===i||camera.d<130)&&current===i&&i!==4
+    const keyNear=story===i
     const hidden=depth<12||camera.d>920||keyNear||X<half+6||X>w-half-6||
-      Y<(mobile()?181:134)||Y>h-(mobile()?115:96)||
-      (X>w-half-90&&Math.abs(Y-h/2)<185)||
+      Y<(mobile()?181:w<=950?189:134)||Y>h-(mobile()?115:96)||
+      (X>w-half-(mobile()?53:90)&&Math.abs(Y-(h/2+40))<(mobile()?145:184))||
       occupied.some(([a,b,r])=>Math.abs(X-a)<half+r+10&&Math.abs(Y-b)<66)
     el.style.visibility=hidden?'hidden':'visible'
     if(hidden) continue
@@ -59,12 +60,14 @@ function render(){
   if(onPlan){
     const view=map.draw(camera,w,h,dpr,mode==='cad')
     drawScale(view.focal/camera.d)
-    if(mode!=='cad')placePins(view,w,h)
+    if(game)game.overlay(view,w,h)
+    else if(mode!=='cad')placePins(view,w,h)
     projectionNow=view
     return
   }
   projectionNow=projection(camera,alt,w,h)
-  draw(projectionNow,light,w,h,dpr)
+  draw(projectionNow,game?0:light,w,h,game?Math.min(dpr,1.15):dpr,game?.actor)
+  if(game){game.overlay(projectionNow,w,h);return}
   placePins(projectionNow,w,h)
   $('needle').setAttribute('transform','rotate('+(camera.yaw*180/Math.PI)+' 25 25)')
   drawScale(projectionNow.focal/camera.d)
@@ -101,6 +104,7 @@ function highlight(index) {
   })
 }
 function go(index,ms) {
+  if(!game)history.replaceState(null,'',index===6?'#bareit':location.pathname+location.search)
   if(mode==='cad')switchMode(false)
   const to=preset(index)
   highlight(index)
@@ -110,22 +114,27 @@ function closeStory() {
   $('story').hidden=true
   document.body.classList.remove('reading')
   story=null
-  tourIndex=-1
   invalidate()
 }
 function showPlace(index,step=-1) {
   if(mode==='cad') switchMode(false)
   story=index
-  tourIndex=step
   const p=places[index],s=$('story'),photo=photos[p.image]
   document.body.classList.add('reading')
   s.hidden=false
   const controls=step<0?'':`<div class="paging"><button id="prev" ${step===0?'hidden':''}>Précédent</button><span>${step+1} / ${tour.length}</span><button class="secondary" id="next">${step===tour.length-1?'Terminer':'Suivant'}</button></div>`
   s.innerHTML=closeButton+`<button style="width:100%" id="storyCover" aria-label="Agrandir la photographie"><img class="story-img" src="./assets/${photo[0]}" alt="${photo[1]}"></button>
     <div class="panel-body"><div class="eyebrow">${p.label}</div><h2>${p.name||p.title}</h2><p>${p.text}</p>
+    ${index===6?'<div class="angles"><button class="secondary" id="street">Côté rue</button><button class="secondary" id="yard">Côté cour</button><button class="secondary" id="arch">Porche</button><button id="findManor">AA 98 ↗</button></div>':''}
     <button class="primary" id="toGallery">${icon('gallery')}${index===2?'Visiter le musée':'Voir les archives'}</button>${controls}</div>`
   s.querySelector('.close').onclick=closeStory
   $('toGallery').onclick=$('storyCover').onclick=()=>openGallery(p.image)
+  if(index===6){
+    $('street').onclick=()=>fly({...preset(6),x:28,z:284,pitch:.35,d:mobile()?82:59})
+    $('yard').onclick=()=>fly({...preset(6),x:40,z:297,yaw:1.04,pitch:.67,d:mobile()?113:82})
+    $('arch').onclick=()=>fly({...preset(6),x:48.6,z:312,lift:3.72,yaw:.025,pitch:.245,d:mobile()?40:28})
+    $('findManor').onclick=async()=>{await switchMode(true);if(mode==='cad')map.find('AA 98')}
+  }
   if(step>=0){
     $('prev').onclick=()=>showPlace(tour[step-1],step-1)
     $('next').onclick=()=>step===tour.length-1?(closeStory(),go(0)):showPlace(tour[step+1],step+1)
@@ -134,7 +143,7 @@ function showPlace(index,step=-1) {
   go(index)
 }
 function buildControls(){
-  for(const i of [1,2,5,3,4]){
+  for(const i of [1,2,5,3,4,6]){
     const p=places[i],b=document.createElement('button')
     b.className='pin'
     b.dataset.place=i
@@ -143,11 +152,12 @@ function buildControls(){
     $('pins').append(b)
     pins.push([b,i])
   }
-  for(const i of [0,1,2,3,4]){
+  for(const i of [0,1,2,6,3,4]){
     const b=document.createElement('button')
     b.className='view'
+    b.title=i?'Survoler, puis sélectionner à nouveau pour ouvrir la fiche':'Revenir à la vue du bourg'
     b.innerHTML='<canvas width="266" height="174"></canvas><span>'+places[i].title+'</span>'
-    b.onclick=()=>{closeStory();go(i)}
+    b.onclick=()=>{if(i&&current===i&&story===null)showPlace(i);else{closeStory();go(i)}}
     $('views').append(b)
     buttons.push([b,i])
   }
@@ -175,6 +185,7 @@ function displayDialog(html,cls){
   modal.innerHTML=closeButton+html
   modal.querySelector('.close').onclick=()=>modal.close()
   if(!modal.open)modal.showModal()
+  else modal.querySelector('.close').focus({preventScroll:true})
   modal.scrollTop=0
 }
 modal.addEventListener('click',e=>{
@@ -191,12 +202,19 @@ function openGallery(n=0) {
   const compare=photoIndex===3
   const art=`<img alt="${title}" src="./assets/${file}">`
   const slider=compare?`<img id="after" alt="Photographie aérienne récente" src="./data/actuel.jpg" style="clip-path:inset(0 0 0 50%)"><b>1950–1965</b><b>Aujourd’hui</b><i></i><input aria-label="Part de la photographie ancienne" type="range" min="0" max="100" value="50">`:''
-  const thumbs=photos.map(([src,t],i)=>`<button title="${t}" aria-label="${t}" class="${photoIndex===i?'active':''}"><img loading="lazy" src="./assets/${src}" alt=""></button>`).join('')
+  const thumbs=photos.map(([src,t],i)=>`<button title="${t}" aria-label="${t}" class="${photoIndex===i?'active':''}"><img loading="lazy" src="./assets/mini/${src.split('/').pop()}" alt=""></button>`).join('')
   displayDialog(`<div class="gallery-head"><h2>Le musée</h2><span>Archives et collections</span></div>
-    <div class="gallery-body"><div class="art ${compare?'compare':''}">${art}${slider}</div>
+    <div class="gallery-body"><div class="art ${compare?'compare':''}">${art}${slider}${compare?'':'<button id="enlarge" class="round" title="Agrandir la photo" aria-label="Agrandir la photo">'+icon('expand')+'</button>'}</div>
     <article><span class="eyebrow">${date}</span><h2>${title}</h2><p>${desc}</p><small>${credit(photo)}</small>
     <div class="paging"><button class="secondary" id="previousPhoto">Précédent</button><span>${photoIndex+1} / ${photos.length}</span><button id="nextPhoto" class="primary">Suivant</button></div></article></div>
     <div class="thumbs">${thumbs}</div>`,'gallery')
+  if(!compare)$('enlarge').onclick=()=>{
+    const large=modal.classList.toggle('large')
+    $('enlarge').innerHTML=icon(large?'shrink':'expand')
+    $('enlarge').title=large?'Réduire la photo':'Agrandir la photo'
+    $('enlarge').setAttribute('aria-label',$('enlarge').title)
+    modal.scrollTop=0
+  }
   if(compare)modal.querySelector('input').oninput=e=>{
     modal.querySelector('.art i').style.left=e.target.value+'%'
     $('after').style.clipPath='inset(0 0 0 '+e.target.value+'%)'
@@ -211,9 +229,9 @@ function help(sourcesOnly=false){
   const intro=`<h2>Explorer le village</h2><p>Choisissez une vue en bas de l’écran ou touchez un repère pour découvrir le lieu.</p>
     <ul><li>Faites glisser pour vous déplacer.</li><li>Tournez et inclinez avec le clic droit ou avec Maj et le clic gauche. Sur mobile, pivotez à deux doigts.</li><li>Zoomez avec la molette, les boutons ou deux doigts.</li>
     <li>Les touches directionnelles déplacent la vue. Avec Maj, elles orientent la caméra. La touche Début recentre la vue.</li>
-    <li>Le soleil change la lumière. La boussole rétablit le nord.</li></ul>`
+    <li>Sélectionnez une vue une seconde fois pour ouvrir sa fiche. Le soleil change la lumière. La boussole rétablit le nord.</li></ul>`
   displayDialog((sourcesOnly?'<h2>Crédits</h2>':intro)+`
-    <h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Cette représentation ne vaut pas bornage.</p>
+    <h3>Le carnet de la Dame</h3><p>Choisissez Jouer pour vous déplacer à pied et résoudre sept énigmes. Les étapes terminées sont mémorisées dans ce navigateur, si le stockage local est disponible.</p><h3>À propos de la maquette</h3><p>Les 556 bâtiments suivent le plan cadastral. Pour 436 d’entre eux, la hauteur provient de la BD TOPO® de l’IGN. Les autres hauteurs, les toits, les façades, la végétation et les monuments sont des interprétations. Le dessin de la Dame est un emblème original de cette visite. Cette représentation ne vaut pas bornage.</p>
     <h3>Sources et licences</h3><ul>${sources.map(([url,label])=>'<li>'+link(url,label)+'</li>').join('')}</ul>
     <p>Les paysages utilisent les données IGN et cadastrales sous Licence Ouverte 2.0. Les tracés de voirie sont issus d’OpenStreetMap.</p>
     <h3>Photographies</h3><ul>${photos.map(p=>'<li>'+p[1]+' · '+credit(p)+'</li>').join('')}</ul>
@@ -233,11 +251,16 @@ async function switchMode(cad){
       if(camera.d<130)camera.d=165
     }catch{notify('Impossible de charger le cadastre.');switchMode(false);return}
   }
+  if(!cad){
+    camera.d=clamp(camera.d,42,4400)
+    camera.lift=3
+    highlight(-1)
+  }
   invalidate()
 }
 function zoom(factor){
   stop()
-  camera.d=clamp(camera.d*factor,mode==='cad'?28:38,mode==='cad'?11700:4400)
+  camera.d=clamp(camera.d*factor,mode==='cad'?28:22,mode==='cad'?11700:4400)
   invalidate()
 }
 function pan(dx,dy){
@@ -259,6 +282,7 @@ function input(el) {
   let moved=0
   el.oncontextmenu=e=>e.preventDefault()
   el.onpointerdown=e=>{
+    if(game)return
     stop()
     moved=0
     pointers.set(e.pointerId,[e.clientX,e.clientY])
@@ -286,6 +310,7 @@ function input(el) {
   el.onpointercancel=e=>pointers.delete(e.pointerId)
   el.onwheel=e=>{
     e.preventDefault()
+    if(game)return
     const old=camera.d
     zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===1?.035:.00135),-.45,.45)))
     if(mode==='cad')pan((e.clientX-el.clientWidth/2)*(1-old/camera.d),(e.clientY-el.clientHeight/2)*(1-old/camera.d))
@@ -295,7 +320,44 @@ function reset(){
   if(mode==='cad'){stop();camera=preset(0);invalidate()}
   else {closeStory();go(0)}
 }
+async function startGame(){
+  if(game||starting)return
+  starting=true
+  try{
+    const {adventure}=await import('./jeu.js')
+    if(mode==='cad')await switchMode(false)
+    modal.close()
+    closeStory()
+    stop()
+    const prior={...camera}
+    mode='game'
+    document.body.classList.add('playing')
+    $('quest').hidden=false
+    history.replaceState(null,'','#jeu')
+    game=adventure($('quest'),world,alt,Boolean(draw),opts=>{
+      Object.assign(camera,opts)
+      invalidate()
+    },()=>{
+      game=null
+      mode='explore'
+      camera=prior
+      document.body.classList.remove('playing')
+      $('quest').hidden=true
+      history.replaceState(null,'',current===6?'#bareit':location.pathname+location.search)
+      $('game').focus()
+      invalidate()
+    })
+    invalidate()
+  }catch(e){
+    console.error(e)
+    mode='explore'
+    $('quest').hidden=true
+    document.body.classList.remove('playing')
+    notify('Impossible de lancer le jeu. Actualisez la page.')
+  }finally{starting=false}
+}
 function actions(){
+  $('game').onclick=startGame
   input(canvas)
   input(plan)
   $('tour').onclick=()=>showPlace(tour[0],0)
@@ -327,6 +389,8 @@ function actions(){
   }
   addEventListener('resize',invalidate)
   addEventListener('keydown',e=>{
+    if(game)return
+    if(e.key==='Escape'&&!modal.open&&mode==='cad'){switchMode(false);return}
     if(e.target.matches('input,select,textarea')||e.ctrlKey||e.altKey||e.metaKey)return
     if(modal.open) {
       if(modal.classList.contains('gallery')&&['ArrowLeft','ArrowRight'].includes(e.key))
@@ -350,9 +414,15 @@ function actions(){
 }
 async function init(){
   const [data,roads]=await startData
+  world=data
   data.roads=roads
   alt=relief(data)
-  map=planViewer(plan,$('parcel'),data,opts=>{stop();Object.assign(camera,opts);invalidate()},()=>switchMode(false))
+  map=planViewer(plan,$('parcel'),data,opts=>{stop();Object.assign(camera,opts);invalidate()},()=>switchMode(false),view=>{
+    switchMode(false)
+    if(view.place===6){go(6);return}
+    camera={...preset(0),...view,pitch:.94}
+    invalidate()
+  })
   try{draw=renderer(canvas,data,alt)}catch(error){console.error(error)}
   if(!draw){
     $('explore').lastChild.textContent='Village'
@@ -365,6 +435,8 @@ async function init(){
   previews()
   render()
   $('loading').hidden=true
+  if(location.hash==='#bareit')go(6,0)
+  if(location.hash==='#jeu')startGame()
   document.fonts.ready.then(invalidate)
 }
 init().catch(error=>{

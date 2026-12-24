@@ -94,6 +94,9 @@ export function paintLand(ctx, {fields,woods,roads}, detail) {
   patch(ctx,'#e9d8b8',-26,-11,-12,-11,-9,16,-22,13)
   patch(ctx,'#ddc799',-23,37,6,36,14,57,-19,54)
   patch(ctx,'#b4c66e',-41,15,-24,14,-24,27,-44,31)
+  patch(ctx,'#9fba68',14,284,37,266,67,262,68,321,14,319)
+  patch(ctx,'#edd5ad',11,284,24,273,49,271,51,317,46,317,46,309,29,309,30,278,25,275,14,287)
+  patch(ctx,'#92ae5a',36,291,45,291,45,302,35,302)
   paintRoads(ctx,roads)
 }
 
@@ -101,8 +104,8 @@ export function groundTextures(data) {
   const rand = random(10423)
   const layers=[]
   const trees=[]
-  for (const span of [7200,640]) {
-    const detail = span===640
+  for (const span of [7200,800]) {
+    const detail = span===800
     const canvas = document.createElement('canvas')
     const dim = canvas.width = canvas.height = 2048
     const ctx = canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -127,7 +130,7 @@ export function groundTextures(data) {
       return r===104&&g===142 ? 2 : (g>r+6 && bitmap[k+2]<150?1:0)
     }
     function tree(x,z,size,kind) {
-      if (detail || Math.max(Math.abs(x),Math.abs(z))>315)
+      if (detail || Math.max(Math.abs(x),Math.abs(z))>395)
         trees.push([x,z,size,kind])
       ctx.fillStyle='#284a2a3d'
       ctx.beginPath()
@@ -137,6 +140,7 @@ export function groundTextures(data) {
     const step = detail?6.7:23
     for (let i=-span/2+step;i<span/2;i+=step) for (let j=-span/2+step;j<span/2;j+=step) {
       const x=i+(rand()-.5)*step,z=j+(rand()-.5)*step
+      if(x>11&&x<67&&z>267&&z<321)continue
       const type=land(x,z)
       if (type===2 && ((x+1932)**2+(z-550)**2>420))
         tree(x,z,detail?7+rand()*6:11+rand()*7,0)
@@ -181,4 +185,38 @@ export function groundTextures(data) {
     layers.push(canvas)
   }
   return {layers,trees}
+}
+// Gros plan utilisé seulement dans le jeu, avec chaussées et bordures à 10 cm/pixel environ.
+export function streetTexture(data){
+  const c=document.createElement('canvas'),s=1024/200
+  c.width=1024;c.height=2048
+  const ctx=c.getContext('2d',{alpha:false})
+  ctx.setTransform(s,0,0,s,100*s,40*s)
+  paintLand(ctx,data,true)
+  const rand=random(40330)
+  for(const [type,coords] of data.roads){
+    if((streetWidths[type]||0)<4||type==='stream')continue
+    ctx.beginPath();path(ctx,coords,.1)
+    ctx.strokeStyle='#756f5f7a'
+    ctx.lineWidth=streetWidths[type]+.34
+    ctx.setLineDash([.84,.085])
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.lineWidth=streetWidths[type]
+    ctx.strokeStyle='#b8afa0'
+    ctx.stroke()
+  }
+  for(const [,,,p] of data.buildings){
+    ctx.beginPath();path(ctx,p,.1);ctx.closePath()
+    for(const w of [3.7,1.9,.8]){
+      ctx.strokeStyle='#5945232a'
+      ctx.lineWidth=w
+      ctx.stroke()
+    }
+  }
+  for(let i=0;i<72000;i++){
+    ctx.fillStyle=i%2?'#fff5ce2a':'#5a58412a'
+    ctx.fillRect(rand()*200-100,rand()*400-40,.1+rand()*.45,.09+rand()*.17)
+  }
+  return c
 }

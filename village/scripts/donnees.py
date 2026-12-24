@@ -9,6 +9,7 @@ from shapely import STRtree, transform, box, Point
 from shapely.geometry import shape
 from shapely.ops import orient
 from shapely.geometry import LineString
+from toitures import toiture
 from scipy.ndimage import gaussian_filter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,9 +119,13 @@ def houses(records):
             from shapely import Polygon
             p = Polygon(np.array(exterior).reshape(-1, 2)/10).buffer(0)
             candidates = [(p.intersection(polygons[j]).area, j) for j in search.query(p)]
-            h = None
+            h, roof_base, roof_top, usage = None, None, None, None
             if candidates and max(candidates)[0] > 0.35*p.area:
-                h = ign[max(candidates)[1]]['properties']['hauteur']
+                attrs = ign[max(candidates)[1]]['properties']
+                h = attrs['hauteur']
+                roof_base = attrs['altitude_minimale_toit']
+                roof_top = attrs['altitude_maximale_toit']
+                usage = attrs['usage_1']
                 if h:
                     matches += 1
             height = h or (3 if p.area < 80 or props['type']=='02' else 5.8)
@@ -129,8 +134,12 @@ def houses(records):
                 rectangle = simple.minimum_rotated_rectangle
                 a = np.array(rectangle.exterior.coords)
                 e = max(np.diff(a, axis=0), key=np.linalg.norm)
+                contour = flat(simple.exterior.coords[:-1])
+                category = 1 if usage in ('Agricole','Industriel') else 2 if props['type']=='02' else 0
                 buildings.append([index, round(height*10), round(np.arctan2(e[1], e[0])*1000),
-                                  flat(simple.exterior.coords[:-1])])
+                                  contour, int(bool(h)), toiture(contour),
+                                  round((roof_base-124)*10) if roof_base else None,
+                                  round((roof_top-124)*10) if roof_top else None,category])
     print('Hauteurs IGN appariées', matches, '/', len(buildings))
     return buildings
 
