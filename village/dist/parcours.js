@@ -41,7 +41,7 @@ export function buildings(data,alt){
   return data.buildings.map(b=>{
     const p=b[3],xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2)
     const top=alt?Math.max(alt(p[0]/10,p[1]/10)+b[1]/10+1.25,b[7]!=null?b[7]/10:-Infinity):0
-    return {p,top,x0:Math.min(...xs)/10,x1:Math.max(...xs)/10,z0:Math.min(...zs)/10,z1:Math.max(...zs)/10}
+    return {id:b[0],p,top,x0:Math.min(...xs)/10,x1:Math.max(...xs)/10,z0:Math.min(...zs)/10,z1:Math.max(...zs)/10}
   }).filter(b=>b.x1>=-460&&b.x0<=460&&b.z1>=-1065&&b.z0<=1130)
 }
 
@@ -63,7 +63,7 @@ export function barriers(data,rings=buildings(data)){
 }
 
 // Marche articulée. Les chaussures suivent l’altitude locale et la foulée suit la distance.
-export function explorer({point,box,frustum,face,alt},pos,yaw,phase,goal,walking=0,night=false){
+export function explorer({point,box,frustum,face,alt},pos,yaw,phase,goal,walking=0,night=false,gear=null){
   const [x,z]=pos,Y=alt(x,z)+.022
   const bounce=.045*walking*Math.abs(Math.sin(phase))
   const p=(u,y,v)=>point(x,z,yaw,u,Y+y+bounce,v)
@@ -99,6 +99,7 @@ export function explorer({point,box,frustum,face,alt},pos,yaw,phase,goal,walking
     b(u,floor,foot-.045,.21,.057,.342,0x382d29)
     shape([[u,floor+.04,foot-.042,.117,.18],[u,floor+.13,foot-.042,.118,.176],[u,floor+.21,foot,.098,.106]],boots,8)
     b(u,floor+.17,foot,.198,.042,.218,leather)
+    if(gear)continue
     const arm=i*.292,wrist=-.318*f-.058
     shape([[arm,.79,wrist,.081,.083],[i*.326,.94,-.157*f,.094,.1],[i*.251,1.204,0,.103,.119],[i*.227,1.24,0,.064,.071]],coat,8)
     shape([[arm,.758,wrist,.082,.084],[arm,.83,wrist,.089,.094]],trim,8)
@@ -147,6 +148,7 @@ export function explorer({point,box,frustum,face,alt},pos,yaw,phase,goal,walking
     frustum(X,Z,H,.043,.043,.092,8,0xffeb9b,0,6)
     for(const dy of [-.012,.092])frustum(X,Z,H+dy,.057,.057,.016,8,leather)
   }
+  if(gear)gear(p,coat,trim,skin)
   if(!goal)return
   const [gx,gz]=goal,y=alt(gx,gz)
   for(let i=0;i<28;i++){

@@ -47,3 +47,19 @@
   #score,#actions{top:8px}
   #pilot{bottom:16px}
 }
+#arena #perspective{position:absolute;left:var(--pad);top:calc(max(18px,env(safe-area-inset-top)) + 114px);padding:0 18px;background:var(--glass);border:1px solid #ffffff50;color:var(--amber)}
+#arena #perspective:hover{background:#21524b}
+#arena.walking #feedback{position:fixed;top:17%;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+#arena.walking #loadout{transform:none;left:0;right:0}
+@media(pointer:coarse),(max-width:760px),(max-height:520px){
+  #arena #perspective{top:calc(max(18px,env(safe-area-inset-top)) + 84px);height:37px;font-size:.84rem}
+  #arena.walking #feedback{top:21%}
+}
+@media(max-width:520px){
+  #arena #perspective{left:10px}
+}
+@media(max-height:520px){
+  #arena.walking #feedback{top:4%}
+  #arena.walking #weapons button{height:48px}
+  #arena.walking #weapons small{display:none}
+}

@@ -1,3 +1,4 @@
+import {walker} from './marche.js'
 import {clamp} from '../terrain.js'
 import {icon} from '../contenu.js'
 import {destructible} from './impacts.js'
@@ -24,24 +25,46 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
         <button id="rebuild" aria-label="Reconstruire le village" title="Reconstruire le village"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg><span>Reconstruire</span></button>
         <button id="leaveArena" aria-label="Quitter le mode destruction">${icon('close')}</button>
       </div>
+      <button id="perspective" title="Changer de vue (V)">Survol</button>
       <div id="flight">
         <button id="nearer" aria-label="Zoom avant">${icon('plus')}</button>
         <button id="farther" aria-label="Zoom arrière">${icon('minus')}</button>
         <button id="turn" aria-label="Tourner la vue">↻</button>
         <button id="next" title="Viser la structure suivante (N)" aria-label="Structure suivante">${icon('locate')}</button>
       </div>
-      <div id="pilot" aria-label="Glisser pour déplacer la caméra"><i></i></div>
+      <div id="pilot" aria-label="Glisser pour se déplacer"><i></i></div>
       <div id="loadout">
         <div id="feedback" role="status"></div>
         <div id="weapons">${weapons.map((w,i)=>`<button data-weapon="${i}"><svg aria-hidden="true" viewBox="0 0 46 24"><path d="${w.shape}"/></svg><b>${w.name}</b><small>${i+1} · ${w.type}</small></button>`).join('')}</div>
-        <div id="guide">Maintiens pour tirer · ZQSD ou flèches pour voler · Clic droit pour tourner</div>
+        <div id="guide">ZQSD ou flèches · Clic pour tirer · Clic droit glissé pour tourner</div>
       </div>
     </div>`
   const canvas=get('fire'),ctx=canvas.getContext('2d')
   const buttons=[...root.querySelectorAll('[data-weapon]')]
-  const cam={x:-14,z:-3,lift:10,d:112,pitch:.76,yaw:-.58}
+  const player=walker(data,alt,scene,reduced)
+  const drone={x:-14,z:-3,lift:10,d:112,pitch:.76,yaw:-.58,walk:false}
+  let onFoot=true,cam=player.camera
+  function updateView(){
+    actor.effects=!onFoot
+    view(onFoot?player.view():drone)
+  }
+  function perspective(){
+    stop()
+    if(onFoot)Object.assign(drone,{x:player.pos[0],z:player.pos[1],yaw:cam.yaw})
+    onFoot=!onFoot
+    cam=onFoot?player.camera:drone
+    get('perspective').textContent=onFoot?'Survol':'À pied'
+    get('next').hidden=onFoot
+    get('arena').classList.toggle('walking',onFoot)
+    projection=null
+    updateView()
+  }
+  get('next').hidden=true
+  get('arena').classList.add('walking')
+  get('perspective').onclick=perspective
   const keys=new Set(),fragments=[],traces=[]
   let projection,w,h,frame=0,last=0,weapon=2,cooldown=0,rocket=null,dirty=false
+  let touchTimer
   let destroyed=0,trees=0,aim=null,drag=null,stick=null,audio=null,sound=false
   let dx=0,dz=0,shadowTime=0,messageTimer
   function report(msg){
@@ -56,6 +79,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
   }
   function select(index){
     weapon=index
+    updateView()
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
   }
   buttons.forEach((b,i)=>b.onclick=()=>select(i))
@@ -87,7 +111,9 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
         color:[0x76402b,0xffcb65,0x6a5741,0xdb8651][i%4]})
     }
   }
-  function actor({box,frustum}){
+  function actor(tools){
+    if(onFoot)player.draw(tools,weapon)
+    const {box,frustum}=tools
     for(const f of fragments){
       const size=f.size*(1-f.age/1.3)
       box(f.x,f.z,f.y,size,size*.8,size*.75,f.color,f.age*7,f.age<.14?6:1)
@@ -97,13 +123,16 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
       frustum(x,z,y,.32,.2,.6,6,0xffca44,0,6)
     }
   }
-  actor.effects=true
-  function impact(hit,gun){
+  function impact(hit,gun,origin){
+    if(hit.sky){
+      traces.push({hit,origin,life:.14,large:false})
+      return
+    }
     const hits=scene.strike(hit,weapons[gun].power,gun===2?24:0)
     const fallen=hits.filter(r=>!r.hp)
     if(gun===2)bang(.9,300)
     burst(hit,gun===2||fallen.length)
-    traces.push({hit,life:gun===2?.46:.14,large:gun===2})
+    traces.push({hit,origin,life:gun===2?.46:.14,large:gun===2})
     if(!hits.length)return
     dirty=true
     for(const r of fallen){
@@ -111,6 +140,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
       else destroyed++
     }
     if(fallen.length){
+      player.refresh()
       report(fallen.length>1?'× '+fallen.length+' · En chaîne':fallen[0].tree?'Arbre abattu':'Structure détruite')
       score()
     }else report('Solidité · '+hits[0].hp+' %')
@@ -122,14 +152,17 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     if(!reduced)buttons[weapon].animate([{boxShadow:'inset 0 -5px #f07c36'},{boxShadow:'inset 0 0 transparent'}],weapons[weapon].delay)
     const {focal,pos,d,back,up,right}=projection
     const u=(x-w/2)/focal,v=(h/2-y)/focal
+    const shoulder=onFoot?player.shoulder():null
+    let origin
     for(let i=0;i<(weapon===1?9:1);i++){
       const angle=i*Math.PI/4,r=i?.008+.003*(i%3):0
-      const hit=scene.aim(projection,u+Math.cos(angle)*r,v+Math.sin(angle)*r)
+      const hit=scene.aim(projection,u+Math.cos(angle)*r,v+Math.sin(angle)*r,shoulder)
       if(!hit)continue
+      if(!origin&&onFoot)origin=player.shoot(hit,weapon)
       if(weapon===2&&!reduced){
-        const origin=pos.map((p,j)=>p+back[j]*(d-6)-up[j]*1.8+right[j]*1.1)
+        origin??=pos.map((p,j)=>p+back[j]*(d-6)-up[j]*1.8+right[j]*1.1)
         rocket={origin,hit,start:now,pos:{x:origin[0],y:origin[1],z:origin[2]}}
-      }else impact(hit,weapon)
+      }else impact(hit,weapon,origin)
     }
     request()
   }
@@ -137,7 +170,13 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     projection=p;w=width;h=height
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     ctx.clearRect(0,0,w,h)
-    for(const {hit,life,large} of traces){
+    if(onFoot){
+      ctx.beginPath()
+      ctx.arc(w/2,h/2,5,0,Math.PI*2)
+      ctx.strokeStyle='#132421aa';ctx.lineWidth=4;ctx.stroke()
+      ctx.strokeStyle='#fff9df';ctx.lineWidth=2;ctx.stroke()
+    }
+    for(const {hit,origin,life,large} of traces){
       const [x,y,depth]=p.project(hit.x,hit.y,hit.z)
       if(depth<1)continue
       const alpha=life/(large?.46:.14)
@@ -145,7 +184,10 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
       ctx.strokeStyle='#ffdc7f'
       ctx.lineWidth=large?4:1.6
       ctx.beginPath()
-      if(!large&&!reduced){ctx.moveTo(w*.68,h);ctx.lineTo(x,y)}
+      if(!large&&!reduced){
+        const [u,v]=origin?p.project(...origin):[w*.68,h]
+        ctx.moveTo(u,v);ctx.lineTo(x,y)
+      }
       ctx.stroke()
       ctx.beginPath()
       ctx.arc(x,y,large?Math.min(250,18*p.focal/depth)*(1-alpha*.85):6,0,Math.PI*2)
@@ -160,7 +202,8 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
       if(depth>0){
         ctx.beginPath()
         ctx.moveTo(X,Y)
-        ctx.lineTo(X+(w*.68-X)*.26,Y+(h-Y)*.26)
+        const [u,v]=p.project(...rocket.origin)
+        ctx.lineTo(X+(u-X)*.26,Y+(v-Y)*.26)
         ctx.strokeStyle='#fff0c8ba';ctx.lineWidth=4;ctx.stroke()
       }
     }
@@ -175,19 +218,22 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     const down=(...list)=>Number(list.some(k=>keys.has(k)))
     const side=dx+down('d','ArrowRight')-down('q','a','ArrowLeft')
     const forward=dz+down('s','ArrowDown')-down('z','w','ArrowUp')
-    const speed=cam.d*.46*dt/Math.max(1,Math.hypot(side,forward))
-    const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw)
-    cam.x=clamp(cam.x+speed*(side*c+forward*s),-3300,3300)
-    cam.z=clamp(cam.z+speed*(forward*c-side*s),-3300,3300)
+    if(onFoot||player.firing)player.move(onFoot?side:0,onFoot?forward:0,dt)
+    if(!onFoot){
+      const speed=cam.d*.46*dt/Math.max(1,Math.hypot(side,forward))
+      const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw)
+      cam.x=clamp(cam.x+speed*(side*c+forward*s),-3300,3300)
+      cam.z=clamp(cam.z+speed*(forward*c-side*s),-3300,3300)
+    }
     if(rocket){
       const t=clamp((now-rocket.start)/330,0,1)
       const {origin,hit,pos}=rocket
       for(const [i,k] of ['x','y','z'].entries())pos[k]=origin[i]*(1-t)+hit[k]*t
-      pos.y+=t*(1-t)*9
-      if(t===1){rocket=null;impact(hit,2)}
+      pos.y+=t*(1-t)*(onFoot?1:9)
+      if(t===1){rocket=null;impact(hit,2,origin)}
     }
     if(aim)fire(aim.x,aim.y,now)
-    else if(keys.has(' '))fire(w/2,h/2,now)
+    else if(projection&&keys.has(' '))fire(w/2,h/2,now)
     for(let i=fragments.length-1;i>=0;i--){
       const f=fragments[i]
       f.x+=f.vx*dt;f.z+=f.vz*dt;f.y+=f.vy*dt;f.vy-=26*dt;f.age+=dt
@@ -199,13 +245,13 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
       shadowTime=now+400
       dirty=false
     }
-    view(cam)
-    if(aim||keys.size||dx||dz||rocket||fragments.length||traces.length||dirty)request()
+    updateView()
+    if(player.firing||aim||keys.size||dx||dz||rocket||fragments.length||traces.length||dirty)request()
     else last=0
   }
   function zoom(factor){
-    cam.d=clamp(cam.d*factor,55,600)
-    view(cam)
+    cam.d=onFoot?clamp(cam.d*factor,7.5,26):clamp(cam.d*factor,55,600)
+    updateView()
   }
   let previousTarget=null
   function next(){
@@ -218,20 +264,29 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     if(choice){
       previousTarget=choice
       Object.assign(cam,{x:choice.x,z:choice.z,lift:choice.y-alt(choice.x,choice.z)+2,pitch:1.04,d:Math.max(85,choice.r*4)})
-      view(cam)
+      updateView()
     }
   }
   get('next').onclick=next
   get('nearer').onclick=()=>zoom(.8)
   get('farther').onclick=()=>zoom(1.25)
-  get('turn').onclick=()=>{cam.yaw+=Math.PI/4;view(cam)}
+  get('turn').onclick=()=>{cam.yaw+=Math.PI/4;updateView()}
   on(canvas,'wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*.0015,-.4,.4)))})
   on(canvas,'contextmenu',e=>e.preventDefault())
   on(canvas,'pointerdown',e=>{
     if(aim||drag)return
     canvas.setPointerCapture(e.pointerId)
     const p={id:e.pointerId,x:e.clientX,y:e.clientY}
-    if(e.button===2||e.shiftKey)drag=p
+    if(e.pointerType==='touch'&&onFoot){
+      drag={...p,tap:true}
+      touchTimer=setTimeout(()=>{
+        if(!drag?.tap)return
+        aim=drag
+        drag=null
+        request()
+      },230)
+    }
+    else if(e.button===2||e.shiftKey)drag=p
     else{
       aim=p
       fire(p.x,p.y,performance.now())
@@ -240,16 +295,23 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
   })
   on(canvas,'pointermove',e=>{
     if(drag?.id===e.pointerId){
+      if(drag.tap&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
+      clearTimeout(touchTimer)
+      drag.tap=false
       cam.yaw+=(e.clientX-drag.x)*.006
-      cam.pitch=clamp(cam.pitch+(e.clientY-drag.y)*.006,.55,1.53)
+      cam.pitch=clamp(cam.pitch+(e.clientY-drag.y)*.006,onFoot?-.25:.55,onFoot?.94:1.53)
       drag.x=e.clientX;drag.y=e.clientY
-      view(cam)
+      updateView()
     }
     if(aim?.id===e.pointerId){aim.x=e.clientX;aim.y=e.clientY}
   })
   function release(e){
     if(aim?.id===e.pointerId)aim=null
-    if(drag?.id===e.pointerId)drag=null
+    if(drag?.id===e.pointerId){
+      clearTimeout(touchTimer)
+      if(drag.tap&&e.type==='pointerup')fire(e.clientX,e.clientY,performance.now())
+      drag=null
+    }
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture'])on(canvas,name,release)
   const pilot=get('pilot')
@@ -274,6 +336,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
   on(pilot,'pointermove',steer)
   on(pilot,'lostpointercapture',e=>{if(stick===e.pointerId)center()})
   function stop(){
+    clearTimeout(touchTimer)
     keys.clear()
     aim=drag=null
     center()
@@ -284,11 +347,12 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     if(e.ctrlKey||e.altKey||e.metaKey)return
     const k=keyOf(e)
     if(k==='Escape'){quit();return}
-    if(k==='n'&&!e.repeat)next()
+    if(k==='n'&&!e.repeat&&!onFoot)next()
+    if(k==='v'&&!e.repeat)perspective()
     if(k==='+'||k==='=')zoom(.85)
     if(k==='-')zoom(1.18)
     if(/^Digit[123]$/.test(e.code))select(Number(e.code.at(-1))-1)
-    if(k===' '&&e.target.matches('button'))return
+    if(k===' '&&e.target.matches('button:focus-visible'))return
     if(['z','w','q','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k)){
       e.preventDefault()
       keys.add(k)
@@ -302,6 +366,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     traces.length=fragments.length=0
     destroyed=trees=cooldown=0
     scene.reset()
+    player.refresh()
     draw.shadows()
     dirty=false
     score()
@@ -309,6 +374,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
     request()
   }
   function quit(){
+    stop()
     clearTimeout(messageTimer)
     life.abort()
     cancelAnimationFrame(frame)
@@ -320,9 +386,8 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw){
   }
   get('rebuild').onclick=reset
   get('leaveArena').onclick=quit
-  select(weapon)
+  select(0)
   score()
-  report(matchMedia('(pointer:coarse)').matches?'Touche le décor pour tirer':'Clique sur le décor pour tirer')
-  view(cam)
+  report(matchMedia('(pointer:coarse)').matches?'Glisse pour tourner · Touche pour tirer':'Clique pour tirer · V pour survoler')
   return {route:'destruction',actor,overlay,quit,light:0}
 }

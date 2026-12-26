@@ -1,3 +1,4 @@
+import {walker} from '../dist/demolition/marche.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -33,3 +34,19 @@ scene.reset()
 assert.deepEqual(gpu,model.vertices)
 assert.deepEqual(aim(-18.5,-1),church)
 console.log('Tirs, effondrement, explosion sur deux arbres et restauration exacte du village vérifiés.')
+const player=walker(data,alt,scene,false)
+const view=projection(player.view(),alt,1024,704)
+const center=scene.aim(view,0,0,player.shoulder())
+assert.ok(center.target)
+assert.ok(center.target.footprints.length)
+for(let i=0;i<120;i++)player.move(0,-1,.066)
+const wall=player.pos[0]
+assert.ok(wall<center.target.x,'La façade arrête la marche')
+scene.strike(center,100)
+player.refresh()
+for(let i=0;i<20;i++)player.move(0,-1,.066)
+assert.ok(player.pos[0]>wall+5,'Le passage est libre après la démolition')
+scene.reset()
+player.refresh()
+assert.deepEqual(player.pos,[6,47],'Reconstruire doit libérer le joueur coincé dans un mur')
+console.log('Marche, visée à pied et collisions du décor vérifiées.')

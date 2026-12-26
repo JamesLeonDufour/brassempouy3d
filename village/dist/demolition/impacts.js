@@ -7,15 +7,27 @@ export function destructible(model,alt,patch){
   const original=p=>vertices.subarray(16*p.first,16*p.end)
   const tree=p=>p.tree||p.first>=forestStart
 
-  function aim(view,u,v){
+  function aim(view,u,v,origin=null){
     const {pos,right,up,back,d}=view
-    const [ox,oy,oz]=pos.map((x,i)=>x+d*back[i])
-    const [dx,dy,dz]=back.map((x,i)=>(right[i]*u+up[i]*v-x)/Math.hypot(u,v,1))
+    const eye=pos.map((x,i)=>x+d*back[i])
+    const ray=back.map((x,i)=>(right[i]*u+up[i]*v-x)/Math.hypot(u,v,1))
+    if(!origin)return cast(eye,ray,.8)
+    // La caméra peut être derrière un mur. Viser devant le personnage, puis
+    // vérifier le trajet depuis son épaule pour que les murs arrêtent le tir.
+    const point=cast(eye,ray,d-.35)
+    const goal=point?[point.x,point.y,point.z]:eye.map((x,i)=>x+ray[i]*500)
+    const delta=goal.map((x,i)=>x-origin[i])
+    const length=Math.hypot(...delta)||1
+    return cast(origin,delta.map(n=>n/length),.01) || point ||
+      {x:goal[0],y:goal[1],z:goal[2],sky:true}
+  }
+
+  function cast([ox,oy,oz],[dx,dy,dz],startAt){
     let nearest=Infinity,target=null
     for(const p of chunks){
       const x=p.x-ox,y=p.y-oy,z=p.z-oz
       const t=x*dx+y*dy+z*dz
-      if(t+p.r<0||t-p.r>nearest||x*x+y*y+z*z-t*t>p.r*p.r)continue
+      if(t+p.r<startAt||t-p.r>nearest||x*x+y*y+z*z-t*t>p.r*p.r)continue
       const state=changed.get(p)
       if(state?.hp===0)continue
       const f=state?.points||mesh
@@ -35,7 +47,7 @@ export function destructible(model,alt,patch){
         const b=(dx*qx+dy*qy+dz*qz)/det
         if(b<0||a+b>1)continue
         const dist=(bx*qx+by*qy+bz*qz)/det
-        if(dist>.8&&dist<nearest){
+        if(dist>startAt&&dist<nearest){
           nearest=dist
           target=p.first>=groundEnd?p:null
         }

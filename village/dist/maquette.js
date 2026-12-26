@@ -56,7 +56,7 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
   }
   // Limites réelles des lots de géométrie, calculées une seule fois.
   const chunks=[]
-  function batch(){
+  function batch(footprints){
     const first=chunks.at(-1)?.end||0,end=offset/4
     if(first===end)return
     let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
@@ -65,7 +65,7 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
       y0=min(y0,f[i+1]);y1=max(y1,f[i+1])
       z0=min(z0,f[i+2]);z1=max(z1,f[i+2])
     }
-    chunks.push({first,end,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:hypot(x1-x0,y1-y0,z1-z0)/2})
+    chunks.push({first,end,footprints,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:hypot(x1-x0,y1-y0,z1-z0)/2})
   }
   // Grilles emboîtées. Raccords triangulés sur les quatre bords de la grille fine.
   function terrain() {
@@ -210,7 +210,6 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
     }
   }
   function house([index,height,angle,poly,,roof,base,top,usage]) {
-    if([44,45,46,47,145,136,137].includes(index))return
     const p=parse(poly),a=angle*.001
     const x=p.reduce((n,q)=>n+q[0],0)/p.length,z=p.reduce((n,q)=>n+q[1],0)/p.length
     const y=alt(x,z),h=height*.1,near=abs(x)<480&&abs(z-30)<1110
@@ -355,7 +354,7 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
         box(X,Z,Y,.48,.42,10.3,0xeac88c,a)
       }
     }
-    if(destruction)batch()
+    if(destruction)batch([137])
     // Drapeau à la mairie
     const yy=alt(-36,44)
     box(-36,44,yy,.12,.12,9,0xeee9d5)
@@ -486,9 +485,16 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
   }
   terrain()
   const groundEnd=offset/4
-  for(const h of data.buildings){house(h);batch()}
-  bareit(tools);batch()
-  church();batch()
+  // Les monuments dessinés à la main remplacent plusieurs empreintes cadastrales.
+  const manorIds=[44,45,46,47],churchIds=[136,145]
+  const custom=new Set([...manorIds,...churchIds,137])
+  for(const h of data.buildings){
+    if(custom.has(h[0]))continue
+    house(h)
+    batch([h[0]])
+  }
+  bareit(tools);batch(manorIds)
+  church();batch(churchIds)
   museum();batch()
   // Réunir les bois par secteurs pour écarter ceux qui sont invisibles.
   const cells=new Map(),groups=[]
