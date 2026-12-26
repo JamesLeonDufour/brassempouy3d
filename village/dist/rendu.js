@@ -2,17 +2,27 @@ import {groundTextures,streetTexture,clamp,lamps} from './terrain.js'
 import {makeVillage} from './maquette.js'
 
 // Caméra orbitale. La même projection est utilisée par WebGL et par les repères HTML.
-export function projection({x,z,yaw,pitch,d,lift=3,walk,zoom=1},alt,w,h) {
+export function projection({x,z,yaw,pitch,d,lift=3,walk,zoom=1,air},alt,w,h) {
   const pos=[x,alt(x,z)+lift,z]
   const c=Math.cos(yaw),s=Math.sin(yaw),v=Math.sin(pitch),u=Math.cos(pitch)
-  const right=[c,0,-s],up=[-s*v,u,-c*v],back=[s*u,v,c*u]
-  const focal=d===0?Math.max(h*.79,w*.52)*zoom:walk?h*1.32:Math.max(h*1.48,w*.71)
+  const [right,up,back]=air?.axes||[[c,0,-s],[-s*v,u,-c*v],[s*u,v,c*u]]
+  // Le roulis tourne la base de la caméra, y compris les rayons de visée.
+  if(air?.roll){
+    const a=Math.cos(air.roll),b=Math.sin(air.roll)
+    for(let i=0;i<3;i++){
+      const r=right[i]
+      right[i]=a*r-b*up[i]
+      up[i]=b*r+a*up[i]
+    }
+  }
+  const focal=air?air.lens:d===0?Math.max(h*.79,w*.52)*zoom:walk?h*1.32:Math.max(h*1.48,w*.71)
   function project(x,y,z) {
     const X=x-pos[0],Y=y-pos[1],Z=z-pos[2]
-    const b=s*X+c*Z,depth=d-b*u-Y*v
-    return [w/2+(X*c-Z*s)*focal/depth,h/2+(v*b-u*Y)*focal/depth,depth]
+    const dot=t=>X*t[0]+Y*t[1]+Z*t[2]
+    const depth=d-dot(back)
+    return [w/2+dot(right)*focal/depth,h/2-dot(up)*focal/depth,depth]
   }
-  return {pos,right,up,back,project,focal,d,walk}
+  return {pos,right,up,back,project,focal,d,walk,air}
 }
 const common=`
 precision highp float;
@@ -96,7 +106,7 @@ varying vec4 shade;
 varying float depth;
 uniform float timeOfDay;
 ${noise}
-uniform float radius,playing,vf;
+uniform float radius,playing,vf,aerial;
 uniform vec3 center,back;
 uniform vec4 flash;
 uniform vec2 screen,feet;
@@ -151,6 +161,10 @@ void main() {
         float grit=hash(floor(loc*64.))-.5;
         surface+=vec3(.09,.085,.075)*grit*(1.-smoothstep(5.,24.,depth));
       }
+    }
+    if(aerial>.5){
+      float shade=noise2(loc*.0024)+.36*noise2(loc*.0056);
+      surface*=.84+.19*smoothstep(.43,.88,shade);
     }
     col*=surface;
   } else if (abs(k-2.)<.2) {
@@ -228,7 +242,13 @@ void main() {
   }
   if(abs(k-6.)<.2)col=mix(vec3(1.,.69,.13),shade.rgb,.74);
   float haze=max(0.,(depth-radius*.83)/max(295.,radius*1.33));
-  col=mix(col,mist,1.-exp(-haze*.76-haze*haze*.53));
+  if(aerial>.5){
+    float range=length(world-center-radius*back);
+    haze=max(0.,range-90.)/1330.;
+    float edgeMist=smoothstep(3000.,3590.,max(abs(loc.x),abs(loc.y)));
+    if(timeOfDay<.5)mist=vec3(.93,.946,.812);
+    col=mix(col,mist,max(edgeMist,1.-exp(-haze*.46-haze*haze*.60)));
+  }else col=mix(col,mist,1.-exp(-haze*.76-haze*haze*.53));
   col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,1.055);
   gl_FragColor=vec4(col,1.);
 }`
@@ -345,14 +365,46 @@ export function renderer(canvas,data,alt) {
   const farShadow=shadowPass(4,1024,2048,[1140,2500,30],outerShadowEnd)
   render.shadows=()=>{nearShadow();farShadow()}
   render.shadows()
+  // En vol, les houppiers lointains se réduisent à huit triangles par arbre.
+  let lowForest
+  const damaged=new Set()
+  function distantTrees(){
+    let count=0
+    const model=makeVillage(null,alt,null,({face,rand})=>{
+      for(const group of groups){
+        if(!group.trees)continue
+        const first=count
+        for(const [x,z,h,type] of group.trees){
+          const y=alt(x,z)
+          const r=h*(type?.16:.43),t=y+h*.64
+          const color=type?0x376944:[0x638d41,0x77954b,0x8ea24b,0x648443][Math.floor(rand()*4)]
+          const crown=[[x+r,t,z],[x,t,z+r],[x-r,t,z],[x,t,z-r]]
+          for(let j=0;j<4;j++){
+            const a=crown[j],b=crown[(j+1)%4]
+            face([a,b,[x,y+h,z]],color,4,1,true)
+            face([b,a,[x,y,z]],color,4,.78)
+          }
+          count+=24
+        }
+        group.coarse={...group,first,end:count}
+      }
+    })
+    lowForest=gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER,lowForest)
+    gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.STATIC_DRAW)
+  }
   // Reconstruire la copie CPU uniquement pour la durée d'une partie de démolition.
-  render.editable=()=>makeVillage(data,alt,trees,null,true)
+  render.editable=()=>{
+    damaged.clear()
+    return makeVillage(data,alt,trees,null,true)
+  }
   render.patch=(first,bytes)=>{
+    if(first>=forestStart)damaged.add(groups.find(g=>g.first<=first&&first<g.end))
     gl.bindBuffer(gl.ARRAY_BUFFER,fixed)
     gl.bufferSubData(gl.ARRAY_BUFFER,16*first,bytes)
   }
   const loc=n=>gl.getUniformLocation(main,n)
-  const uniforms=Object.fromEntries(['right','up','back','center','scale','timeOfDay','radius','playing','screen','feet','vf','flash'].map(n=>[n,loc(n)]))
+  const uniforms=Object.fromEntries(['right','up','back','center','scale','timeOfDay','radius','aerial','playing','screen','feet','vf','flash'].map(n=>[n,loc(n)]))
   for(const [i,n] of ['wideMap','nearMap','shadowMap'].entries())gl.uniform1i(loc(n),i)
   gl.uniform1i(loc('outerShadow'),4)
   gl.uniform1i(loc('streetMap'),1)
@@ -386,6 +438,7 @@ export function renderer(canvas,data,alt) {
     gl.uniform3fv(uniforms.back,back)
     gl.uniform3f(uniforms.scale,focal*2/w,focal*2/h,d)
     gl.uniform1f(uniforms.radius,d)
+    gl.uniform1f(uniforms.aerial,view.air?1:0)
     gl.uniform1f(uniforms.vf,focal/h)
     gl.uniform1f(uniforms.playing,walking?1:0)
     gl.uniform2f(uniforms.screen,width,height)
@@ -398,7 +451,19 @@ export function renderer(canvas,data,alt) {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     if(d<520)drawVisible(chunks,view,w,h,(start,size)=>gl.drawArrays(gl.TRIANGLES,start,size))
     else gl.drawArrays(gl.TRIANGLES,0,forestStart)
-    drawVisible(groups,view,w,h,(start,size)=>gl.drawArrays(gl.TRIANGLES,start,size),d+Math.max(800,d*2.7))
+    const paint=(start,size)=>gl.drawArrays(gl.TRIANGLES,start,size)
+    if(view.air){
+      if(!lowForest)distantTrees()
+      const near=[],far=[]
+      for(const g of groups){
+        if(g.coarse&&!damaged.has(g)&&Math.hypot(g.x-pos[0],g.z-pos[2])>350+g.r)far.push(g.coarse)
+        else near.push(g)
+      }
+      drawVisible(near,view,w,h,paint,1650)
+      bind(lowForest)
+      drawVisible(far,view,w,h,paint,1650)
+      bind(fixed)
+    }else drawVisible(groups,view,w,h,paint,d+Math.max(800,d*2.7))
     if(actor){
       const mesh=makeVillage(null,alt,null,actor)
       bind(dynamic)
@@ -407,7 +472,7 @@ export function renderer(canvas,data,alt) {
       gl.drawArrays(gl.TRIANGLES,0,mesh.vertices.byteLength/16)
       bind(fixed)
     }
-    if(back[1]<.5||d===0){
+    if(view.air||back[1]<.5||d===0){
       gl.useProgram(sky)
       gl.depthFunc(gl.LEQUAL)
       gl.bindBuffer(gl.ARRAY_BUFFER,horizon)

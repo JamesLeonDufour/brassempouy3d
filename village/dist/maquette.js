@@ -530,7 +530,9 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
   for(const {x,z,items} of [...cells.values()].sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z))){
     const first=offset/4
     for(const t of items){tree(t);if(destruction)batch()}
-    groups.push(bounds(first,offset/4))
+    const group=bounds(first,offset/4)
+    if(!destruction&&abs(x)<600&&abs(z)<1200)group.trees=items
+    groups.push(group)
     if(abs(x)<390&&abs(z)<390)shadowEnd=offset/4
     if(abs(x)<600&&abs(z)<1250)outerShadowEnd=offset/4
   }

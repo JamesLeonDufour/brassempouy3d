@@ -50,7 +50,11 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
       <div id="pilot" aria-label="Glisser pour se déplacer"><i></i></div>
       <button id="steady" title="Visée précise" aria-label="Visée précise" aria-pressed="false">${icon('locate')}</button>
       <button id="shoot" aria-label="Tirer">TIR</button>
+      <button id="clearView" title="Masquer ou afficher les commandes (H)" aria-label="Masquer les commandes" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+      </button>
       <div id="cockpit">
+        <button id="cameraPlane" title="Changer de vue (C)" aria-label="Changer de vue (C)"></button>
         <span id="altitude"></span><button id="airspeed" title="Accélérer (Maj)" aria-pressed="false"></button>
         <button id="approach" title="Revenir au village (R)">Retour</button>
       </div>
@@ -73,7 +77,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     messageTimer=setTimeout(()=>{get('feedback').textContent=''},1450)
   }
   function guide(){
-    get('guide').textContent=flying()?'Flèches · Maj accélérer · Clic ou Espace tirer · B bombe · R retour':fps()?(locked()?'Souris · Clic droit pour viser · R recharger · Échap libérer':'Clic pour viser à la souris · ZQSD marcher · V caméra'):
+    get('guide').textContent=flying()?'Flèches pour piloter · Glisser pour regarder · C vue · Espace tir · B bombe · H paysage':fps()?(locked()?'Souris · Clic droit pour viser · R recharger · Échap libérer':'Clic pour viser à la souris · ZQSD marcher · V caméra'):
       'ZQSD ou flèches · Clic pour tirer · Clic droit glissé pour tourner'
   }
   function score(){
@@ -140,6 +144,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(i===2&&walking())Object.assign(drone,{x:player.pos[0],z:player.pos[1],yaw:cam.yaw})
     if(i===3&&!flying())resetFlight()
     mode=i
+    if(!flying())panorama(false)
     audio.engine(sound&&flying()?plane.speed:0)
     if(flying()){
       instruments()
@@ -159,10 +164,23 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(!init)address()
   }
   angles.forEach((b,i)=>b.onclick=()=>perspective(i))
-  const boost=get('airspeed')
+  const boost=get('airspeed'),cameraPlane=get('cameraPlane'),clearView=get('clearView')
+  function panorama(active){
+    get('arena').classList.toggle('panorama',active)
+    clearView.setAttribute('aria-pressed',String(active))
+    clearView.setAttribute('aria-label',active?'Afficher les commandes':'Masquer les commandes')
+    if(active)center()
+  }
+  clearView.onclick=()=>panorama(clearView.getAttribute('aria-pressed')!=='true')
+  cameraPlane.onclick=()=>{
+    plane.change()
+    instruments()
+    updateView()
+  }
   boost.onclick=()=>boost.setAttribute('aria-pressed',String(boost.getAttribute('aria-pressed')!=='true'))
   function instruments(){
     const display=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+    display(cameraPlane,plane.camera)
     display(get('altitude'),plane.altitude+' m')
     display(boost,plane.returning?'Demi-tour':plane.speed+' km/h')
     const button=get('bomb')
@@ -323,7 +341,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
       ctx.fillStyle=gradient;ctx.fillRect(muzzleX-r,muzzleY-r,r*2,r*2)
     }
     ctx.restore()
-    if(flying()){
+    if(flying()&&clearView.getAttribute('aria-pressed')!=='true'){
       plane.marker(ctx,p)
       reticle(ctx,aim?.x??w/2,aim?.y??h*plane.sight,7,hitTime)
     }
@@ -405,7 +423,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     else last=0
   }
   function zoom(factor){
-    if(flying())return
+    if(flying())return plane.zoom(factor)
     if(fps())scale=clamp(scale/factor,.85,1.65)
     else cam.d=walking()?clamp(cam.d*factor,7.5,26):clamp(cam.d*factor,55,600)
     updateView()
@@ -434,6 +452,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     else zoom(Math.exp(clamp(e.deltaY*.0015,-.4,.4)))
   })
   function look(x,y){
+    if(flying())return plane.orbit(x*6/innerWidth,y*2.7/innerHeight)
     const speed=fps()?.003/(1+focus*.68):.006
     cam.yaw+=x*speed
     cam.pitch=clamp(cam.pitch+y*speed,fps()?-1.42:walking()?-.25:.55,fps()?1.42:walking()?.94:1.53)
@@ -479,12 +498,13 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     }
     canvas.setPointerCapture(e.pointerId)
     if(fps()&&e.button===2)precise(true)
-    if((e.pointerType==='touch'||fps())&&walking()){
-      drag={...p,tap:e.button===0&&!e.shiftKey}
+    if(flying()||((e.pointerType==='touch'||fps())&&walking())){
+      const freeLook=flying()&&clearView.getAttribute('aria-pressed')==='true'
+      drag={...p,tap:e.button===0&&!e.shiftKey&&!freeLook}
       if(drag.tap)touchTimer=setTimeout(()=>{
         if(!drag?.tap)return
         aim=drag
-        drag=null
+        if(!flying())drag=null
         request()
       },230)
     }else if(!flying()&&(e.button===2||e.shiftKey))drag=p
@@ -499,6 +519,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(drag?.id===e.pointerId){
       if(drag.tap&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
       clearTimeout(touchTimer)
+      if(aim===drag)aim=null
       drag.tap=false
       const sensitivity=e.pointerType==='touch'&&fps()?2:1
       look((e.clientX-drag.x)*sensitivity,(e.clientY-drag.y)*sensitivity)
@@ -507,9 +528,13 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(aim?.id===e.pointerId){aim.x=e.clientX;aim.y=e.clientY}
   })
   function release(e){
-    if(aim?.id===e.pointerId)aim=null
+    if(aim?.id===e.pointerId){
+      if(aim===drag)drag.tap=false
+      aim=null
+    }
     if(drag?.id===e.pointerId){
       clearTimeout(touchTimer)
+      if(flying())plane.release()
       if(drag.tap&&e.type==='pointerup')fire(e.clientX,e.clientY,performance.now())
       drag=null
     }
@@ -542,6 +567,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   on(pilot,'pointermove',steer)
   on(pilot,'lostpointercapture',e=>{if(stick===e.pointerId)center()})
   function stop(){
+    if(flying())plane.release()
     clearTimeout(touchTimer)
     keys.clear()
     aim=drag=trigger=null
@@ -557,10 +583,13 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   on(window,'keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
     const k=keyOf(e)
+    if(k==='Escape'&&get('arena').classList.contains('panorama')){panorama(false);return}
     if(k==='Escape'){if(locked())document.exitPointerLock();else quit();return}
     if(!e.repeat){
       if(k==='n'&&mode===2)next()
       if(k==='b')drop()
+      if(k==='c'&&flying())cameraPlane.click()
+      if(k==='h'&&flying())clearView.click()
       if(k==='v')perspective((mode+1)%4)
       if(k==='l')get('sunGame').click()
       if(k==='m')get('sound').click()
@@ -615,7 +644,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   perspective(initial,true)
   select(0)
   score()
-  if(flying())report(touch?'Joystick pour piloter · Touche une cible':'Flèches pour piloter · B pour bombarder')
+  if(flying())report(touch?'Glisse pour regarder · Touche pour tirer':'Glisse pour regarder autour · C pour changer de vue')
   else report(touch?'Glisse pour viser · Maintiens TIR':'Clic pour jouer · Échap pour libérer la souris')
   return {get route(){return flying()?'avion':'destruction'},actor,overlay,quit,get light(){return day}}
 }

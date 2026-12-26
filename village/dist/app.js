@@ -487,7 +487,7 @@ async function startGame(key='jeu'){
     document.body.classList.add('playing')
     $('quest').hidden=false
     game=adventure($('quest'),world,alt,Boolean(draw),opts=>{
-      Object.assign(camera,opts)
+      Object.assign(camera,{air:null},opts)
       invalidate()
     },()=>{
       game=null

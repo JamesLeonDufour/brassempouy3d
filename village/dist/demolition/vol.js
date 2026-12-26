@@ -3,12 +3,30 @@ import {frame,spitfire} from './spitfire.js'
 
 const {sin,cos,hypot}=Math
 const fall=34,delay=3.6
-
+const mix=(a,b,t)=>a+(b-a)*t
+const cameras=['Poursuite','Cockpit','Plongée']
 
 export function flight(alt,scene,reduced){
   const plane={}
   let bomb,follow,ready,gun,returning,height
+  let camera=0,pan=0,tilt=0,orbiting=false,zoom=1
+  function center(){
+    pan=tilt=0
+    orbiting=false
+  }
+  function change(){
+    camera=(camera+1)%cameras.length
+    zoom=1
+    center()
+  }
+  function orbit(x,y){
+    orbiting=true
+    pan+=x
+    tilt=clamp(tilt+y,-.62,1.3)
+  }
   function reset(){
+    center()
+    zoom=1
     height=62
     Object.assign(plane,{x:-16,z:166,y:alt(-16,166)+height,yaw:0,roll:0,pitch:0,speed:26,prop:0,side:1,flash:0})
     bomb=null
@@ -37,16 +55,20 @@ export function flight(alt,scene,reduced){
     const radius=hypot(p.x,p.z)
     const angle=Math.atan2(p.x,p.z)-p.yaw
     const error=Math.atan2(sin(angle),cos(angle))
-    if(radius>260&&cos(error)<0)returning=true
+    if(radius>1730&&cos(error)<0)returning=true
     if(returning){
       side=clamp(-error*1.6,-1,1)
       if(Math.abs(error)<.045&&Math.abs(p.roll)<.14)returning=false
     }
     const ease=1-Math.exp(-dt*5)
+    if(!orbiting){
+      pan*=reduced?0:1-ease
+      tilt*=reduced?0:1-ease
+    }
     p.roll+=(clamp(side,-1,1)*.92-p.roll)*ease
     p.yaw-=p.roll*dt*1.14
     p.speed+=((boost?43:26)-p.speed)*ease
-    height=clamp(height+clamp(climb,-1,1)*dt*27,40,125)
+    height=clamp(height+clamp(climb,-1,1)*dt*31,40,180)
     p.x-=sin(p.yaw)*dt*p.speed
     p.z-=cos(p.yaw)*dt*p.speed
     const change=alt(p.x,p.z)+height-p.y
@@ -68,19 +90,33 @@ export function flight(alt,scene,reduced){
       return hit
     }
   }
-  const tracking=()=>reduced?0:follow*follow*(3-2*follow)
+  const tracking=()=>reduced||camera===1?0:follow*follow*(3-2*follow)
   function view(w,h){
     const p=plane
-    // Dézoomer progressivement pour garder le Spitfire et l'explosion dans le champ.
-    const blend=tracking()
+    const lens=Math.max(h*.82,w*.53)
+    if(camera===1){
+      // La caméra se trouve au-dessus du siège et suit les trois axes du fuselage.
+      const [x,y,z]=frame(p)(0,1.34,-.6)
+      const axis=frame({...p,x:0,y:0,z:0,roll:reduced?0:p.roll})
+      const a=cos(pan),b=sin(pan),c=cos(.115+tilt),s=sin(.115+tilt)
+      const axes=[axis(a,0,b),axis(-b*s,c,a*s),axis(b*c,s,-a*c)]
+      return {x,z,lift:y-alt(x,z),d:0,walk:false,yaw:p.yaw,pitch:-p.pitch,air:{axes,lens:lens/zoom}}
+    }
+    const blend=tracking(),top=camera===2
+    const yaw=p.yaw+pan*(1-blend)
     const back=blend*3.2
-    const x=p.x+sin(p.yaw)*back,z=p.z+cos(p.yaw)*back
-    const d=Math.max(43,27*h/w)+blend*62
-    const lift=p.y-alt(x,z)+d*.115*(1-blend)-blend*height*.31
-    return {x,z,lift,d,pitch:(.9-p.pitch*.38)*(1-blend)+1.53*blend,yaw:p.yaw,walk:false}
+    const x=p.x+sin(yaw)*back,z=p.z+cos(yaw)*back
+    const distance=top?Math.max(43,27*h/w):Math.max(20,18*lens/w)
+    const d=mix(distance*zoom,Math.max(105,62+27*h/w),blend)
+    const base=top?.9-p.pitch*.38:.22-p.pitch*.73
+    const pitch=mix(clamp(base+tilt,-.45,1.53),1.53,blend)
+    const lift=p.y-alt(x,z)+mix(d*(top?.115:.18),-height*.31,blend)
+    const roll=top||reduced?0:p.roll*.28*(1-blend)
+    const narrow=Math.max(h*1.48,w*.71)
+    return {x,z,lift,d,pitch,yaw,walk:false,air:{roll,lens:top?narrow:mix(lens,narrow,blend)}}
   }
   function draw(tools){
-    spitfire(tools,plane)
+    spitfire(tools,plane,camera===1)
     if(!bomb)return
     const [x,y,z]=bomb.pos
     tools.frustum(x,z,y,.21,.38,1.2,8,0x283228)
@@ -101,8 +137,14 @@ export function flight(alt,scene,reduced){
     ctx.strokeStyle='#ffd176';ctx.lineWidth=2;ctx.stroke()
     ctx.restore()
   }
-  return {advance,view,reset,fire,drop,draw,marker,
-    get sight(){return .36-.085*tracking()},
+  return {advance,view,reset,fire,drop,draw,marker,change,orbit,
+    release(){
+      pan=Math.atan2(sin(pan),cos(pan))
+      orbiting=false
+    },
+    zoom(factor){zoom=clamp(zoom*factor,.72,1.75)},
+    get camera(){return cameras[camera]},
+    get sight(){return mix(camera===2?.36:.465,.275,tracking())},
     get altitude(){return Math.round(plane.y-alt(plane.x,plane.z))},
     get speed(){return Math.round(plane.speed*3.6)},
     get returning(){return returning},

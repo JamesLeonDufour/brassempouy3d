@@ -111,3 +111,22 @@
   #arena.flying :is(#shoot,#bomb){height:60px;width:60px}
   #arena.flying #bomb{right:calc(var(--pad) + 68px)}
 }
+#arena #clearView{display:none}
+#arena.flying #clearView{display:flex;position:absolute;right:var(--pad);top:calc(var(--top) + 60px);background:var(--glass);border:var(--edge)}
+#arena.flying.panorama>:not(#fire,#clearView){display:none}
+#arena.flying.panorama #clearView{top:var(--top);opacity:.42;color:white}
+#arena.flying.panorama #clearView:hover{opacity:1}
+#arena.flying #cameraPlane{background:var(--amber);color:#182d27;min-width:88px;font-weight:750}
+#arena.flying #cockpit{padding-left:4px}
+@media(max-width:760px),(max-height:520px){
+  #arena.flying #cockpit{font-size:.77rem;gap:6px}
+  #arena.flying #cockpit button{font-size:.75rem;padding:0 6px;height:34px}
+  #arena.flying #cameraPlane{min-width:70px}
+}
+@media(max-width:680px){
+  #arena.flying #clearView{top:calc(var(--top) + 131px)}
+  #arena.flying #feedback{top:calc(var(--top) + 179px)}
+}
+@media(max-width:610px) and (max-height:520px){
+  #arena.flying #cockpit{bottom:calc(var(--bottom) + 68px)}
+}

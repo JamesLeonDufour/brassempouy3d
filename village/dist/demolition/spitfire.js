@@ -13,7 +13,7 @@ export function frame({x,y,z,yaw,roll,pitch}){
   }
 }
 
-export function spitfire({face},plane){
+export function spitfire({face},plane,inside=false){
   const p=frame(plane)
   function join(a,b,color){
     for(let i=0;i<a.length;i++){
@@ -35,11 +35,12 @@ export function spitfire({face},plane){
     [-2.84,.26,.44,.1,ice],[-1.85,.36,.52,.1],[-.95,.435,.62,.06,slate],
     [.15,.48,.59,0],[1,.49,.59,0,slate],[2.5,.43,.48,.035],[3.26,.35,.37,.036,slate]],moss)
   // Verrière et arceaux.
-  body([[-1.45,.19,.16,.57],[-1.06,.34,.36,.56],[-.97,.35,.37,.56,ink],
+  if(inside)cockpit(face,p,plane)
+  else body([[-1.45,.19,.16,.57],[-1.06,.34,.36,.56],[-.97,.35,.37,.56,ink],
     [-.3,.365,.4,.54,0x82bed1],[-.22,.37,.4,.54,ink],[.27,.28,.31,.52,0x568b9e],
     [.57,.22,.11,.5,ink]],0x325263)
   body([[3.24,.36,.37,.035],[3.34,.37,.38,.035,ink],[3.56,.31,.32,.035],[3.88,.04,.05,.035]],gold)
-  for(let i=0;i<3;i++){
+  if(!inside)for(let i=0;i<3;i++){
     const a=plane.prop+i*tau/3
     const blade=(r,u)=>p(r*cos(a)-u*sin(a),.035+r*sin(a)+u*cos(a),3.29+.22*u)
     face([blade(.26,-.06),blade(1.25,-.11),blade(1.52,-.04),blade(1.52,.07),blade(.78,.15),blade(.26,.06)],ink)
@@ -72,7 +73,7 @@ export function spitfire({face},plane){
       join(rim(f-.2),rim(f+.24),ink)
       if(plane.flash>0&&sign===plane.side)join(rim(f+.24),rim(f+.78),0xffcf55)
     }
-    const tail=round(22,a=>p(sign*(.14+1.72*(1+cos(a))/2),.21,-3.93+.63*sin(a)-.16*cos(a)))
+    const tail=round(22,a=>p(sign*(.04+1.82*(1+cos(a))/2),.21,-3.93+.63*sin(a)-.16*cos(a)))
     const base=tail.map(([x,y,z])=>[x,y-.068,z])
     face(tail,slate,1,1,true);join(tail,base,ice);face(base,ice)
     // Dérive arrondie et bandes tricolores.
@@ -86,5 +87,47 @@ export function spitfire({face},plane){
     const stripe=(f,v)=>p(sign*.45,v,f)
     face([stripe(1.1,.17),stripe(1.1,.29),stripe(2.42,.27),stripe(2.42,.14)],ink)
     face([p(sign*.03,.5,-1.62),p(sign*.024,1.45,-1.62),p(-sign*.024,1.45,-1.62),p(-sign*.03,.5,-1.62)],ink)
+  }
+}
+
+// Tableau de bord, arceaux et cadrans dans le repère local de l’avion.
+function cockpit(face,p,plane){
+  const panel=0x182424,rim=0x536465,dark=0x0d161a
+  const screen=(x,y)=>p(x,y,.37)
+  const strip=(a,b,w,col)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],s=w/Math.hypot(dx,dy)
+    const edge=([x,y],k)=>screen(x+k*s*dy,y-k*s*dx)
+    face([edge(a,1),edge(a,-1),edge(b,-1),edge(b,1)],col)
+  }
+  for(const sign of [-1,1]){
+    const curve=[[.7,.86,.021,0],[.53,1.56,.024,.016],[.37,1.68,.016,.027],[.18,1.73,.008,.03],[0,1.74,0,.03]]
+    const edge=(i,k)=>{
+      const [x,y,dx,dy]=curve[i]
+      return screen(sign*(x+dx*k),y+dy*k)
+    }
+    for(let i=1;i<curve.length;i++){
+      face([edge(i-1,-.86),edge(i,-.86),edge(i,1),edge(i-1,1)],panel)
+      face([edge(i-1,-1),edge(i,-1),edge(i,-.86),edge(i-1,-.86)],rim)
+      const [x,y]=curve[i]
+      face(round(8,a=>p(sign*x+.006*cos(a),y+.006*sin(a),.366)),rim)
+    }
+    strip([sign*.31,.81],[sign*.29,1.704],.012,rim)
+    face([p(sign*.7,.86,.37),p(sign*.69,.82,.37),p(sign*.52,.89,-1.45),p(sign*.55,.95,-1.45)],moss)
+    face([p(sign*.29,1.7,.37),p(sign*.34,1.7,.37),p(sign*.41,1.71,-1.3),p(sign*.37,1.71,-1.3)],panel)
+  }
+  const cover=(x,y)=>p(x,y,.14)
+  face([cover(-.85,.45),cover(-.8,.87),cover(-.38,1.02),cover(-.15,1.065),
+    cover(.15,1.065),cover(.38,1.02),cover(.8,.87),cover(.85,.45)],panel)
+  for(const [x,y,t] of [[-.31,.925,plane.speed*.13-4],[-.155,.96,plane.pitch*3],
+    [0,.965,plane.yaw],[.155,.96,plane.y*.033-2],[.31,.925,plane.roll]]){
+    const dial=(a,r,f)=>p(x+r*sin(a),y+r*cos(a),f)
+    for(const [r,f,col] of [[.073,.134,rim],[.063,.129,dark]]){
+      face(round(28,a=>dial(a,r,f)),col)
+    }
+    for(let i=0;i<16;i++){
+      const a=i*PI/8
+      face([dial(a-.04,.058,.125),dial(a+.04,.058,.125),dial(a,i%4?.049:.04,.125)],cream)
+    }
+    face([dial(t,.054,.12),dial(t+2,.009,.12),dial(t-2,.009,.12)],gold)
   }
 }
