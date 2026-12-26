@@ -78,3 +78,36 @@
 @media(min-width:761px) and (pointer:fine){
   #arena.fps #flight{display:none}
 }
+
+/* Vol en vue de poursuite */
+#arena :is(#bomb,#cockpit),#arena.flying :is(#ammo,#flight,#weapons){display:none}
+#arena.flying :is(#bomb,#cockpit,#shoot){display:flex;position:absolute;align-items:center;background:var(--glass);border:var(--edge);border-radius:14px}
+#arena.flying #cockpit{bottom:calc(var(--bottom) + 46px);left:50%;transform:translateX(-50%);gap:7px;white-space:nowrap;padding:4px 4px 4px 14px;font-size:.84rem;font-weight:700}
+#arena #approach,#arena #airspeed[aria-pressed=false]{background:#ffffff1a;color:var(--amber)}
+#arena #airspeed::after{content:"»";font-size:1.15rem}
+#arena.flying #pilot{bottom:var(--bottom)}
+#arena.flying :is(#shoot,#bomb){bottom:var(--bottom);height:72px;width:72px;font-weight:800;border-radius:50%;border:2px solid #acffdb}
+#arena.flying #bomb{right:calc(var(--pad) + 83px);border-color:var(--amber);color:var(--amber);flex-direction:column;gap:2px;font-size:.78rem}
+#arena.flying #bomb:disabled{opacity:.77;color:#fff;border-color:#ccc}
+#arena.flying #bomb:enabled:active,#arena.flying #shoot:active{color:#102a31;background:var(--amber)}
+@media(min-width:651px) and (max-height:700px){
+  #arena.flying #cockpit{bottom:var(--bottom)}
+  #arena.flying #guide{display:none}
+}
+@media(max-width:850px){
+  #arena #angles button{padding:0 6px;font-size:.75rem}
+  #arena #actions button{min-width:32px;padding:0 6px}
+}
+@media(max-width:650px){
+  #arena.flying #cockpit{bottom:calc(var(--bottom) + 105px)}
+  #arena.flying #angles{left:50%;transform:translateX(-50%)}
+}
+@media(max-width:490px){
+  #arena:not(.flying):not(.locked) #angles{top:calc(var(--top) + 117px)}
+  #arena:not(.flying) #feedback{top:calc(var(--top) + 164px)}
+}
+@media(max-height:520px) and (min-width:560px){
+  #arena.flying #cockpit{bottom:var(--bottom);gap:8px;font-size:.73rem}
+  #arena.flying :is(#shoot,#bomb){height:60px;width:60px}
+  #arena.flying #bomb{right:calc(var(--pad) + 68px)}
+}

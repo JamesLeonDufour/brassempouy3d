@@ -70,7 +70,7 @@ async function followAddress(){
   if(key==='evolution'){await openTimeline(arg,other,focus);return}
   if(key==='nord'||key==='sud'){exploreSector(key,0);return}
   if(mode==='time')closeTimeline()
-  if(key==='jeu'||key==='destruction'){await startGame(key);return}
+  if(key==='jeu'||key==='destruction'||key==='avion'){await startGame(key);return}
   if(key==='pente'){await showProfile([arg,other,focus]);return}
   if(key==='cadastre'){
     await switchMode(true)
@@ -465,7 +465,8 @@ function reset(){
   else {closeStory();go(0)}
 }
 async function startGame(key='jeu'){
-  if(key==='destruction'&&!draw){
+  const demolition=key!=='jeu'
+  if(demolition&&!draw){
     syncAddress()
     notify('Le mode destruction nécessite WebGL.')
     return
@@ -474,7 +475,7 @@ async function startGame(key='jeu'){
   starting=true
   const startId=navigation
   try{
-    const {adventure}=key==='destruction'?await import('./demolition/mode.js'):await import('./jeu.js')
+    const {adventure}=demolition?await import('./demolition/mode.js'):await import('./jeu.js')
     if(startId!==navigation&&location.hash!=='#'+key)return
     if(mode==='cad')await switchMode(false)
     if(mode==='time')closeTimeline()
@@ -497,8 +498,8 @@ async function startGame(key='jeu'){
       syncAddress()
       $('game').focus()
       invalidate()
-    },light,draw)
-    $('quest').setAttribute('aria-label',key==='destruction'?'Mode destruction':'Le carnet de la Dame')
+    },light,draw,key==='avion'?3:0,syncAddress)
+    $('quest').setAttribute('aria-label',demolition?'Mode destruction':'Le carnet de la Dame')
     syncAddress()
     invalidate()
   }catch(e){

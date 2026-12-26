@@ -1,5 +1,5 @@
 export function acoustics(){
-  let audio,noise,output
+  let audio,noise,output,motor
   function enable(){
     if(!window.AudioContext)return false
     if(!audio){
@@ -32,6 +32,23 @@ export function acoustics(){
     amp.connect(output)
     src.start(t);src.stop(t+duration)
   }
+  function engine(speed){
+    if(!audio)return
+    if(!speed){
+      motor?.stop()
+      motor=null
+      return
+    }
+    if(!motor){
+      motor=audio.createOscillator()
+      motor.type='triangle'
+      const gain=audio.createGain()
+      gain.gain.value=.075
+      motor.connect(gain).connect(output)
+      motor.start()
+    }
+    motor.frequency.setTargetAtTime(35+speed*.52,audio.currentTime,.065)
+  }
   function play(event){
     if(event==='load'){
       layer(.13,2900,.23);layer(.16,1450,.31,.16)
@@ -46,7 +63,7 @@ export function acoustics(){
       if(event===1)layer(.18,2300,.24,.31)
     }
   }
-  return {enable,play,close:()=>audio?.close()}
+  return {enable,engine,play,close:()=>audio?.close()}
 }
 
 export function effects(reduced){

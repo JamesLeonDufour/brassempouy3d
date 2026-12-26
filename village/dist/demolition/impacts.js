@@ -25,8 +25,14 @@ export function destructible(model,alt,patch){
       {x:goal[0],y:goal[1],z:goal[2],sky:true}
   }
 
-  function cast([ox,oy,oz],[dx,dy,dz],startAt){
-    let nearest=Infinity,target=null,normal,material
+  function segment(a,b){
+    const delta=b.map((x,i)=>x-a[i])
+    const length=Math.hypot(...delta)
+    return length?cast(a,delta.map(n=>n/length),0,length+1e-6):null
+  }
+
+  function cast([ox,oy,oz],[dx,dy,dz],startAt,endAt=Infinity){
+    let nearest=endAt,target=null,normal,material
     for(const p of chunks){
       const x=p.x-ox,y=p.y-oy,z=p.z-oz
       const t=x*dx+y*dy+z*dz
@@ -60,7 +66,7 @@ export function destructible(model,alt,patch){
         }
       }
     }
-    if(!Number.isFinite(nearest))return null
+    if(nearest===endAt)return null
     return {target,normal,material,x:ox+nearest*dx,y:oy+nearest*dy,z:oz+nearest*dz}
   }
 
@@ -121,5 +127,5 @@ export function destructible(model,alt,patch){
     for(const p of changed.keys())patch(p.first,original(p))
     changed.clear()
   }
-  return {aim,strike,reset,buildings,standing:p=>changed.get(p)?.hp!==0}
+  return {aim,segment,strike,reset,buildings,standing:p=>changed.get(p)?.hp!==0}
 }

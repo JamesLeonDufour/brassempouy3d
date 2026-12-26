@@ -1,3 +1,4 @@
+import {flight} from '../dist/demolition/vol.js'
 import {arsenal} from '../dist/demolition/arsenal.js'
 import {walker} from '../dist/demolition/marche.js'
 import assert from 'node:assert/strict'
@@ -78,3 +79,42 @@ assert.deepEqual(kit.ammo,[22,6,1])
 kit.reset()
 assert.deepEqual(kit.ammo,[24,6,1])
 console.log('Visée FPS, dispersion, cadence, interruption de recharge et chargeurs indépendants vérifiés.')
+
+const plane=flight(alt,scene,false)
+const camera=()=>projection(plane.view(1280,720),alt,1280,720)
+const start=camera()
+const a=plane.fire(start,0,.1)
+assert.ok(a.origin[0]<start.pos[0]&&a.hit.z<start.pos[2])
+assert.equal(plane.fire(start,0,0),undefined)
+plane.advance(.09,1,1,true)
+assert.ok(plane.fire(camera(),0,0).origin[0]>start.pos[0])
+assert.ok(plane.speed>94)
+assert.ok(camera().back[0]<0)
+for(let i=0;i<100;i++)plane.advance(.05,0,1,false)
+assert.ok(plane.altitude>=120&&plane.altitude<=130)
+plane.reset()
+assert.equal(scene.segment([church.x,church.y+2,church.z],[church.x,church.y+1,church.z]),null)
+assert.equal(scene.segment([church.x,church.y+2,church.z],[church.x,church.y-1,church.z]).target,church.target)
+for(let i=0;i<113;i++)plane.advance(.05,0,0,false)
+assert.ok(plane.drop())
+assert.equal(plane.drop(),false)
+let blastPoint
+for(let i=0;i<50&&!blastPoint;i++)blastPoint=plane.advance(.05,0,0,false)
+assert.ok(blastPoint)
+const [bx,by]=camera().project(blastPoint.x,blastPoint.y,blastPoint.z)
+assert.ok(bx>0&&bx<1280&&by>0&&by<720)
+assert.ok(scene.strike(blastPoint,150,24).some(item=>item.hp===0))
+scene.reset()
+let turning=false,returned=false
+for(let i=0;i<900;i++){
+  plane.advance(.05,0,0,false)
+  turning||=plane.returning
+  const [x,,z]=camera().pos
+  if(turning&&Math.hypot(x,z)<50)returned=true
+}
+assert.ok(turning&&returned)
+assert.ok(plane.drop())
+plane.reset()
+assert.deepEqual(camera().pos,start.pos)
+assert.equal(plane.remaining,0)
+console.log('Spitfire, virages, altitude, tirs alternés, chute et impact, retour au village vérifiés.')
