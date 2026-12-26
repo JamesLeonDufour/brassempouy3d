@@ -58,14 +58,16 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
   const chunks=[]
   function batch(footprints){
     const first=chunks.at(-1)?.end||0,end=offset/4
-    if(first===end)return
+    if(first!==end)chunks.push({...bounds(first,end),footprints})
+  }
+  function bounds(first,end){
     let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
     for(let i=first*4;i<offset;i+=4){
       x0=min(x0,f[i]);x1=max(x1,f[i])
       y0=min(y0,f[i+1]);y1=max(y1,f[i+1])
       z0=min(z0,f[i+2]);z1=max(z1,f[i+2])
     }
-    chunks.push({first,end,footprints,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:hypot(x1-x0,y1-y0,z1-z0)/2})
+    return {first,end,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:hypot(x1-x0,y1-y0,z1-z0)/2}
   }
   // Grilles emboîtées. Raccords triangulés sur les quatre bords de la grille fine.
   function terrain() {
@@ -187,13 +189,18 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
       } else {
         const planter=detail&&!j&&rand()<.26
         if(!j&&v<level(.5,.2)+.32)continue
+        if(detail&&abs(x)<150&&abs(z)<330){
+          rect(u-.17,v-.16,1.37,t+.23,0x987551,.04)
+          const [X,Y,Z]=p(u+.51,v-.15,.17)
+          box(X,Z,Y,1.36,.32,.115,0xe5ccab,a)
+        }
         rect(u-.12,v-.11,1.25,t+.23,0xfff4da,.05)
         rect(u,v,1.02,t,0x394244,.09,3)
         if(detail){
           rect(u+.46,v,.09,t,0xeccca3,.11)
           rect(u,v+t*.61,1.02,.079,0xeccca3,.12)
-          rect(u-.51,v,.39,t,shutter,.105)
-          rect(u+1.15,v,.39,t,shutter,.105)
+          rect(u-.51,v,.39,t,shutter,.105,7)
+          rect(u+1.15,v,.39,t,shutter,.105,7)
           rect(u-.15,v-.13,1.32,.14,0xb8a081,.15)
           for(const dx of [-.51,1.15])for(const dy of [.2,t-.25])rect(u+dx,v+dy,.38,.055,0x483524,.135)
           if(planter){
@@ -354,6 +361,27 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
         box(X,Z,Y,.48,.42,10.3,0xeac88c,a)
       }
     }
+    // Les trois évocations sculptées et les gradins du parvis.
+    for(let j=0;j<6;j++)box(23+j*.5,55,y+7.25+j*.28,1.3,18,.3,0xc4a279,a)
+    for(let j of [-1,0,1]){
+      const [X,Y,Z]=point(x,z,a,-1.7,y+10.2,j*6)
+      frustum(X,Z,Y,.075,.075,1,6,0x706352)
+      frustum(X,Z,Y+1,.32,.6,1.2,8,0xe7cd9e)
+      frustum(X,Z,Y+2.2,.6,.35,.4,8,0xe7cd9e)
+    }
+    // Meneaux, traverses et retours du bandeau en saillie sur les baies du musée.
+    for(const side of [-1,1]){
+      const xFace=side*5.36
+      for(let j=-4;j<4;j++){
+        const [X,,Z]=point(x,z,a,xFace,0,(j+.5)*2.35)
+        box(X,Z,y-3.8,.07,2.1,9.3,0x354752,a,3)
+        for(const h of [1.32,4.35,5.48])box(X,Z,y+h,.13,2.24,.088,0x344342,a)
+        box(X,Z,y-2.7,.122,.067,8.2,0x455353,a)
+      }
+      const [X,,Z]=point(x,z,a,xFace,0,0)
+      box(X,Z,y+5.61,.64,20.64,.18,0x544536,a)
+      box(X,Z,y+5.82,.78,20.91,.16,0xdfb57b,a)
+    }
     if(destruction)batch([137])
     // Drapeau à la mairie
     const yy=alt(-36,44)
@@ -381,15 +409,6 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
       }
       if(destruction)batch()
     }
-    // Les trois évocations sculptées et les gradins du parvis.
-    for(let j=0;j<6;j++)box(23+j*.5,55,y+7.25+j*.28,1.3,18,.3,0xc4a279,a)
-    for(let j of [-1,0,1]){
-      const [X,Y,Z]=point(x,z,a,-1.7,y+10.2,j*6)
-      frustum(X,Z,Y,.075,.075,1,6,0x706352)
-      frustum(X,Z,Y+1,.32,.6,1.2,8,0xe7cd9e)
-      frustum(X,Z,Y+2.2,.6,.35,.4,8,0xe7cd9e)
-    }
-    if(destruction)batch()
     // Mobilier des espaces publics du bourg.
     for(const [x,z] of lamps){
       const y=alt(x,z)
@@ -500,7 +519,8 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
   const cells=new Map(),groups=[]
   for(const t of trees){
     if(hypot(t[0]+1932,t[1]-550)<=68)continue
-    const x=Math.floor(t[0]/300)*300+150,z=Math.floor(t[1]/300)*300+150
+    const size=abs(t[0])<600&&abs(t[1])<1200?100:300
+    const x=(Math.floor(t[0]/size)+.5)*size,z=(Math.floor(t[1]/size)+.5)*size
     const key=x+':'+z
     if(!cells.has(key))cells.set(key,{x,z,items:[]})
     cells.get(key).items.push(t)
@@ -510,7 +530,7 @@ export function makeVillage(data,alt,trees,actor,destruction=false) {
   for(const {x,z,items} of [...cells.values()].sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z))){
     const first=offset/4
     for(const t of items){tree(t);if(destruction)batch()}
-    groups.push({first,count:offset/4-first,x,z})
+    groups.push(bounds(first,offset/4))
     if(abs(x)<390&&abs(z)<390)shadowEnd=offset/4
     if(abs(x)<600&&abs(z)<1250)outerShadowEnd=offset/4
   }

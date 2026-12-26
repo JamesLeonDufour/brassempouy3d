@@ -2,11 +2,11 @@ import {groundTextures,streetTexture,clamp,lamps} from './terrain.js'
 import {makeVillage} from './maquette.js'
 
 // Caméra orbitale. La même projection est utilisée par WebGL et par les repères HTML.
-export function projection({x,z,yaw,pitch,d,lift=3,walk},alt,w,h) {
+export function projection({x,z,yaw,pitch,d,lift=3,walk,zoom=1},alt,w,h) {
   const pos=[x,alt(x,z)+lift,z]
   const c=Math.cos(yaw),s=Math.sin(yaw),v=Math.sin(pitch),u=Math.cos(pitch)
   const right=[c,0,-s],up=[-s*v,u,-c*v],back=[s*u,v,c*u]
-  const focal=walk?h*1.32:Math.max(h*1.48,w*.71)
+  const focal=d===0?Math.max(h*.79,w*.52)*zoom:walk?h*1.32:Math.max(h*1.48,w*.71)
   function project(x,y,z) {
     const X=x-pos[0],Y=y-pos[1],Z=z-pos[2]
     const b=s*X+c*Z,depth=d-b*u-Y*v
@@ -32,7 +32,8 @@ varying float depth;
 void main(){
   vec3 p=aPos-center;
   depth=scale.z-dot(back,p);
-  gl_Position=vec4(scale.x*dot(right,p), scale.y*dot(up,p), 1.00013*depth-1.6,depth);
+  float clip=scale.z==0.?.12:1.6;
+  gl_Position=vec4(scale.x*dot(right,p), scale.y*dot(up,p), depth*(1.+clip/12000.)-clip,depth);
   world=aPos;
   shade=aData;
 }`
@@ -74,7 +75,8 @@ void main(){
   }
   vec3 sky=mix(horizon,zenith,1.-exp(-5.3*h));
   float sun=max(0.,dot(v,normalize(vec3(-.568,elevation,.716))));
-  sky+=shine*(.19*pow(sun,12.)+.48*pow(sun,380.));
+  sky+=shine*(.20*pow(sun,12.)+.5*pow(sun,380.));
+  sky+=vec3(.09,.043,.012)*pow(1.-h,6.)*max(0.,1.-timeOfDay);
   sky=mix(sky,vec3(1.,.987,.84),smoothstep(.99965,.99979,sun));
   if(timeOfDay>1.5){
     vec2 star=v.xz*430.;
@@ -82,7 +84,9 @@ void main(){
   }
   vec2 uv=2.3*v.xz/(h+.055);
   float cloud=.56*noise2(uv)+.26*noise2(uv*2.17)+.13*noise2(uv*4.6)+.05*noise2(uv*11.);
-  sky=mix(sky,puff,.82*smoothstep(.47,.73,cloud)*smoothstep(.015,.19,h));
+  cloud+=.023*(noise2(uv*19.)-.5);
+  puff*=.84+.19*smoothstep(.48,.74,cloud);
+  sky=mix(sky,puff,.87*smoothstep(.465,.72,cloud)*smoothstep(.015,.19,h));
   gl_FragColor=vec4(sky,1.);
 }`
 const fragment=`
@@ -93,6 +97,8 @@ varying float depth;
 uniform float timeOfDay;
 ${noise}
 uniform float radius,playing,vf;
+uniform vec3 center,back;
+uniform vec4 flash;
 uniform vec2 screen,feet;
 uniform vec3 lanterns[4];
 uniform sampler2D wideMap, nearMap, shadowMap, streetMap, outerShadow;
@@ -103,7 +109,7 @@ float occlusion(sampler2D source,vec2 p,float height){
 }
 float shadeAt(sampler2D source,vec2 p,float h,vec2 stepSize){
   vec2 a=vec2(stepSize.x,0.),b=vec2(0.,stepSize.y);
-  return .25*(occlusion(source,p-a,h)+occlusion(source,p+a,h)+occlusion(source,p-b,h)+occlusion(source,p+b,h));
+  return .2*(occlusion(source,p,h)+occlusion(source,p-a,h)+occlusion(source,p+a,h)+occlusion(source,p-b,h)+occlusion(source,p+b,h));
 }
 void main() {
   vec3 col=shade.rgb;
@@ -123,10 +129,12 @@ void main() {
     vec3 wide=texture2D(wideMap,.5+loc/7200.).rgb;
     vec3 close=texture2D(nearMap,.5+(loc-vec2(0.,30.))/vec2(1000.,2300.)).rgb;
     vec3 surface=mix(wide,close,smoothstep(.0,28.,edge));
-    if(playing>.5){
+    if(playing>.5||radius<140.){
       vec2 uv=(loc-vec2(-100.,-40.))/vec2(200.,400.);
       float inset=min(100.-abs(loc.x),200.-abs(loc.y-160.));
       if(inset>0.)surface=mix(surface,texture2D(streetMap,uv).rgb,smoothstep(0.,8.,inset));
+    }
+    if(playing>.5){
       vec2 foot=loc-feet;
       float contact=1.-smoothstep(.11,.54,length(foot));
       vec2 along=vec2(dot(foot,vec2(.784,.621)),dot(foot,vec2(.621,-.784)));
@@ -138,7 +146,11 @@ void main() {
       float a=noise2(loc*.68),b=noise2(loc*8.);
       float grass=smoothstep(.018,.09,surface.g-surface.r);
       float fleck=grass*smoothstep(.72,.93,b)*.148;
-      surface*=1.+((a-.5)*.11+(b-.5)*.095+fleck)*(1.-smoothstep(20.,72.,depth));
+      surface*=1.+((a-.5)*.15+(b-.5)*.13+fleck)*(1.-smoothstep(20.,72.,depth));
+      if(depth<24.){
+        float grit=hash(floor(loc*64.))-.5;
+        surface+=vec3(.09,.085,.075)*grit*(1.-smoothstep(5.,24.,depth));
+      }
     }
     col*=surface;
   } else if (abs(k-2.)<.2) {
@@ -150,16 +162,27 @@ void main() {
     col*=(1.+(.148*warm+.108*(lip-1.)+.085*sin(6.283*tile.x))*(1.-smoothstep(36.,109.,depth)));
   } else if(abs(k-3.)<.2&&timeOfDay<1.5){
     float gleam=smoothstep(.61,.76,noise2(vec2(loc.x+loc.y-world.y*.53,world.y)*.75));
-    col=mix(col,vec3(.42,.64,.73),.16+gleam*.27);
-  } else if(abs(k-4.)<.2&&depth<52.){
+    vec3 ray=normalize(world-center-radius*back);
+    float reflection=smoothstep(-.28,.22,ray.y+.08*gleam);
+    vec3 glass=mix(vec3(.11,.23,.22),vec3(.59,.78,.9),reflection);
+    col=mix(col,glass,.35+.19*gleam);
+    col+=.13*vec3(1.,.88,.65)*pow(max(0.,dot(ray,normalize(vec3(.57,.38,-.72)))),24.);
+  } else if(abs(k-4.)<.2&&depth<105.){
     float leaves=noise2((loc+world.y*.31)*4.);
-    col*=1.+(leaves-.5)*.15*(1.-smoothstep(22.,52.,depth));
+    float clusters=noise2(loc*1.6+world.y);
+    col*=1.+((leaves-.5)*.32+(clusters-.5)*.29)*(1.-smoothstep(42.,105.,depth));
+    col+=vec3(.07,.061,.008)*smoothstep(.56,.82,clusters);
+  } else if(abs(k-7.)<.2&&depth<50.) {
+    float slat=fract(world.y*8.);
+    float groove=smoothstep(.0,.13,slat);
+    col*=1.+(.16*slat-.045-.28*(1.-groove))*(1.-smoothstep(20.,50.,depth));
   } else if(abs(k-5.)<.2) {
     vec2 block=vec2((loc.x+loc.y)*1.61,world.y*3.);
     block.x+=.5*mod(floor(block.y),2.);
     float stone=fract(sin(dot(floor(block),vec2(24.23,66.06)))*1545.8);
     vec2 joint=smoothstep(vec2(.0),vec2(.058),fract(block));
-    col*=1.+(.07*(stone-.5)+.055*(1.-joint.x*joint.y))*(1.-smoothstep(35.,133.,depth));
+    float weather=noise2(block*.32)-.5;
+    col*=1.+(.105*(stone-.5)-.082*(1.-joint.x*joint.y)+weather*.105)*(1.-smoothstep(35.,133.,depth));
   }
   vec2 suv=(loc+world.y*vec2(.568,-.716)-vec2(0.,113.))/550.+.5;
   float falloff=smoothstep(.0,.08,min(min(suv.x,1.-suv.x),min(suv.y,1.-suv.y)));
@@ -171,7 +194,8 @@ void main() {
       vec2 uv=(loc+world.y*vec2(.568,-.716)-vec2(0.,30.))/vec2(1140.,2500.)+.5;
       occ+=(1.-falloff)*shadeAt(outerShadow,uv,h,vec2(.00065,.00032));
     }
-    col*=1.-vec3(.39,.335,.245)*occ*smoothstep(0.,48.,edge);
+    col*=1.-vec3(.45,.385,.276)*occ*smoothstep(0.,48.,edge);
+    col+=vec3(.025,.034,.05)*occ;
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   col+=grain*.021;
@@ -198,20 +222,25 @@ void main() {
       if(abs(k-3.)<.2) col=vec3(1.,.785,.392);
     }
   }
-  if(k>5.5)col=mix(vec3(1.,.69,.13),shade.rgb,.74);
+  if(flash.w>0.){
+    vec3 delta=world-flash.xyz;
+    col+=vec3(1.,.43,.09)*flash.w/(1.+dot(delta,delta));
+  }
+  if(abs(k-6.)<.2)col=mix(vec3(1.,.69,.13),shade.rgb,.74);
   float haze=max(0.,(depth-radius*.83)/max(295.,radius*1.33));
   col=mix(col,mist,1.-exp(-haze*.76-haze*haze*.53));
+  col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,1.055);
   gl_FragColor=vec4(col,1.);
 }`
 
 // Écarter les lots hors du champ de vision et réunir les plages adjacentes.
-export function drawVisible(chunks,{pos,right,up,back,focal,d},w,h,draw){
+export function drawVisible(chunks,{pos,right,up,back,focal,d},w,h,draw,far=Infinity){
   const u=w/(2*focal),v=h/(2*focal),a=Math.hypot(u,1),b=Math.hypot(v,1)
   let start=0,end=0
   for(const p of chunks){
     const x=p.x-pos[0],y=p.y-pos[1],z=p.z-pos[2],r=p.r
     const t=d-x*back[0]-y*back[1]-z*back[2]
-    if(t+r<0||absDot(right)>t*u+r*a||absDot(up)>t*v+r*b)continue
+    if(t+r<0||t-r>far||absDot(right)>t*u+r*a||absDot(up)>t*v+r*b)continue
     function absDot(vec){return Math.abs(x*vec[0]+y*vec[1]+z*vec[2])}
     if(p.first!==end){
       if(end>start)draw(start,end-start)
@@ -263,6 +292,13 @@ export function renderer(canvas,data,alt) {
     gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
   }
   bind(fixed)
+  const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic')
+  function filterGround(){
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+  }
   function texture(n) {
     gl.activeTexture(gl.TEXTURE0+n)
     const t=gl.createTexture()
@@ -274,8 +310,7 @@ export function renderer(canvas,data,alt) {
   layers.forEach((canvas,i)=>{
     texture(i)
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
-    gl.generateMipmap(gl.TEXTURE_2D)
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    filterGround()
     canvas.width=1
   })
   // Conserver la définition des ombres du centre, étendre la couverture avec une seconde passe.
@@ -317,13 +352,13 @@ export function renderer(canvas,data,alt) {
     gl.bufferSubData(gl.ARRAY_BUFFER,16*first,bytes)
   }
   const loc=n=>gl.getUniformLocation(main,n)
-  const uniforms=Object.fromEntries(['right','up','back','center','scale','timeOfDay','radius','playing','screen','feet','vf'].map(n=>[n,loc(n)]))
+  const uniforms=Object.fromEntries(['right','up','back','center','scale','timeOfDay','radius','playing','screen','feet','vf','flash'].map(n=>[n,loc(n)]))
   for(const [i,n] of ['wideMap','nearMap','shadowMap'].entries())gl.uniform1i(loc(n),i)
   gl.uniform1i(loc('outerShadow'),4)
   gl.uniform1i(loc('streetMap'),1)
   const lampLocations=lamps.map(([x,z])=>[x,alt(x,z)+3.99,z])
   const lightSpots=loc('lanterns[0]')
-  let street=false
+  let street=false,handsProgram
   return render
   function render(view,light,w,h,dpr,actor){
     const {pos,right,up,back,focal,d}=view
@@ -334,17 +369,17 @@ export function renderer(canvas,data,alt) {
     }
     gl.viewport(0,0,width,height)
     const walking=actor&&!actor.effects||view.walk
-    if(walking){
+    if(walking||d<140){
       if(!street){
         texture(3)
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,streetTexture(data))
-        gl.generateMipmap(gl.TEXTURE_2D)
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+        filterGround()
         gl.uniform1i(loc('streetMap'),3)
         street=true
       }
       gl.uniform2f(uniforms.feet,actor?pos[0]:-9999,pos[2])
     }
+    gl.uniform4fv(uniforms.flash,actor?.flash||[0,0,0,0])
     gl.uniform3fv(uniforms.center,pos)
     gl.uniform3fv(uniforms.right,right)
     gl.uniform3fv(uniforms.up,up)
@@ -363,14 +398,7 @@ export function renderer(canvas,data,alt) {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     if(d<520)drawVisible(chunks,view,w,h,(start,size)=>gl.drawArrays(gl.TRIANGLES,start,size))
     else gl.drawArrays(gl.TRIANGLES,0,forestStart)
-    for(const part of groups){
-      const x=part.x-pos[0],z=part.z-pos[2]
-      const depth=d-back[0]*x-back[2]*z
-      if(depth< -280||depth>d+Math.max(800,d*2.7)+260)continue
-      if(Math.abs(x*right[0]+z*right[2])>(depth+280)*w/(2*focal)+240)continue
-      if(Math.abs(x*up[0]+z*up[2])>(depth+280)*h/(2*focal)+300)continue
-      gl.drawArrays(gl.TRIANGLES,part.first,part.count)
-    }
+    drawVisible(groups,view,w,h,(start,size)=>gl.drawArrays(gl.TRIANGLES,start,size),d+Math.max(800,d*2.7))
     if(actor){
       const mesh=makeVillage(null,alt,null,actor)
       bind(dynamic)
@@ -379,7 +407,7 @@ export function renderer(canvas,data,alt) {
       gl.drawArrays(gl.TRIANGLES,0,mesh.vertices.byteLength/16)
       bind(fixed)
     }
-    if(back[1]<.5){
+    if(back[1]<.5||d===0){
       gl.useProgram(sky)
       gl.depthFunc(gl.LEQUAL)
       gl.bindBuffer(gl.ARRAY_BUFFER,horizon)
@@ -390,6 +418,26 @@ export function renderer(canvas,data,alt) {
       gl.uniform1f(skyU[3],light)
       gl.drawArrays(gl.TRIANGLES,0,3)
       gl.depthFunc(gl.LESS)
+      bind(fixed)
+      gl.useProgram(main)
+    }
+    // Passe indépendante pour les mains, avec une perspective stable pendant le zoom.
+    if(actor?.hands){
+      handsProgram??=program(common+`
+        uniform float ratio;
+        varying vec3 color;
+        void main(){
+          color=aData.rgb;
+          gl_Position=vec4(aPos.x*ratio,aPos.y,aPos.z-.04,aPos.z);
+        }`,`precision mediump float;varying vec3 color;
+          void main(){gl_FragColor=vec4(color,1.);}`)
+      const mesh=makeVillage(null,alt,null,actor.hands)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.useProgram(handsProgram)
+      gl.uniform1f(gl.getUniformLocation(handsProgram,'ratio'),Math.min(1.45,h/w))
+      bind(dynamic)
+      gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STREAM_DRAW)
+      gl.drawArrays(gl.TRIANGLES,0,mesh.vertices.byteLength/16)
       bind(fixed)
       gl.useProgram(main)
     }

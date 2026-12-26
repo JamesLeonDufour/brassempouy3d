@@ -1,65 +1,80 @@
-#arena{--amber:#ffce69;--glass:#112e2bef;position:absolute;inset:0;color:#fffaf0;touch-action:none;font-variant-numeric:tabular-nums}
+#arena{--amber:#ffd07b;--glass:#0b2026ec;--edge:1px solid #d5faff38;--top:max(18px,env(safe-area-inset-top));--bottom:max(28px,env(safe-area-inset-bottom));position:absolute;inset:0;color:#fffcf2;touch-action:none;font-variant-numeric:tabular-nums}
 #fire{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-#arena :is(#score,#actions,#flight,#weapons,#feedback,#guide){background:var(--glass);border:1px solid #ffffff36;box-shadow:0 6px 18px #13211c36;border-radius:20px}
-#score,#actions,#flight,#loadout,#pilot{position:absolute}
-#score,#actions{top:max(18px,env(safe-area-inset-top))}
-#score{left:var(--pad);display:grid;grid-template-columns:auto auto;gap:3px 14px;padding:13px 19px;font-size:.78rem}
+#arena :is(#score,#actions,#flight,#angles,#ammo,#weapons,#feedback,#guide,#steady,#shoot){background:var(--glass);border:var(--edge);box-shadow:0 6px 18px #13211c36;border-radius:13px}
+#arena :is(#score,#actions,#flight,#angles,#loadout,#pilot,#ammo,#feedback,#steady,#shoot){position:absolute}
+#score,#actions,#angles{top:var(--top)}
+#score{left:var(--pad);display:grid;grid-template-columns:auto auto;gap:1px 14px;padding:11px 16px;font-size:.74rem;pointer-events:none}
 #score small,#score strong{grid-column:span 2}
 #score small{letter-spacing:.18em;color:var(--amber);font-weight:800}
-#score strong{font-size:1.55rem}
+#score strong{font-size:1.4rem}
 #trees{color:#abd9c6}
-#arena :is(#actions,#flight,#weapons){padding:5px;display:flex;gap:3px}
-#arena button{border-radius:15px;min-width:42px;height:42px;padding:0 10px}
+#arena :is(#actions,#flight,#angles,#weapons){padding:4px;display:flex;gap:3px}
+#arena button{transition:background .12s,box-shadow .12s;border-radius:9px;min-width:40px;height:40px;padding:0 10px;font-size:.85rem}
 #arena button:hover{background:#ffffff24}
-#arena button[aria-pressed=true]{background:var(--amber);color:#182d27}
+#arena button[aria-pressed=true],#arena #steady[aria-pressed=true],#arena #shoot:active{background:var(--amber);color:#182d27}
+#angles,#feedback,#loadout{left:50%;transform:translateX(-50%)}
 #actions,#flight{right:var(--pad)}
-#actions button{font-size:.85rem}
-#flight{top:48%;transform:translateY(-50%);flex-direction:column}
-#turn{font-size:1.6rem}
-#pilot{bottom:52px;left:var(--pad);width:100px;aspect-ratio:1;border:2px solid #ffffff9e;background:#112e2b77;border-radius:100%;display:grid;place-items:center;cursor:move}
+#flight{top:46%;transform:translateY(-50%);flex-direction:column}
+#arena #turn{font-size:1.6rem}
+#pilot{bottom:calc(var(--bottom) + 99px);left:var(--pad);width:98px;aspect-ratio:1;border:2px solid #ffffff9e;background:#112e2b77;border-radius:100%;display:grid;place-items:center;cursor:move}
 #pilot i{border-radius:100%;width:42%;height:42%;background:#fffaf0;box-shadow:var(--shadow)}
-#loadout{bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:9px;pointer-events:none}
+#loadout{bottom:var(--bottom);display:grid;justify-items:center;gap:8px;pointer-events:none}
 #weapons{pointer-events:auto}
-#weapons button{width:128px;height:82px;flex-direction:column;gap:0}
-#weapons svg{width:55px;height:28px;fill:currentColor}
-#weapons small{font-size:.74rem;opacity:.85}
-#arena #feedback{padding:7px 15px;color:var(--amber);font-weight:750}
+#arena #weapons button{position:relative;width:110px;height:59px;flex-direction:column;gap:0}
+#weapons svg{width:53px;height:28px;fill:currentColor}
+#weapons small{position:absolute;top:6px;left:8px;font-size:.68rem;opacity:.76}
+#arena #feedback{top:19%;padding:7px 15px;color:var(--amber);font-weight:750;white-space:nowrap;pointer-events:none}
 #feedback:empty{display:none}
-#guide{font-size:.8rem;padding:6px 16px;white-space:nowrap}
+#guide{font-size:.77rem;padding:5px 13px;white-space:nowrap}
+#arena #ammo{bottom:var(--bottom);left:var(--pad);height:auto;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 6px;padding:9px 15px;overflow:hidden}
+#ammo strong{font-size:1.8rem;line-height:1}
+#ammo span{font-size:.84rem;color:#c0d3d5}
+#ammo small{color:var(--amber);grid-column:span 2}
+#ammo.low strong{color:#ffa377}
+#ammo i{display:none;position:absolute;bottom:0;left:0;right:0;height:4px;background:var(--amber);transform:scaleX(var(--progress));transform-origin:left}
+#ammo.loading i{display:block}
+#arena #steady,#arena #shoot{right:var(--pad);bottom:var(--bottom);height:54px;width:54px;border-radius:50%}
+#arena #shoot{display:none}
+@media(min-width:761px) and (pointer:fine){
+  #arena.fps #pilot{display:none}
+}
 @media(pointer:coarse),(max-width:760px),(max-height:520px){
-  #guide,#rebuild span{display:none}
-  #weapons button{width:90px;height:68px;font-size:.87rem}
-  #weapons small{font-size:.64rem}
-  #pilot{width:78px;bottom:32px}
-  #loadout{bottom:max(22px,env(safe-area-inset-bottom))}
-  #score{padding:10px 12px;gap:0 8px;font-size:.71rem}
-  #score strong{font-size:1.16rem}
+  #arena{--pad:12px;--top:max(10px,env(safe-area-inset-top));--bottom:max(22px,env(safe-area-inset-bottom))}
+  #guide{display:none}
+  #arena #weapons button{width:83px;height:53px;font-size:.77rem}
+  #weapons small{left:5px}
+  #pilot{width:78px;bottom:calc(var(--bottom) + 85px)}
+  #score{padding:9px 12px;gap:0 8px;font-size:.71rem}
+  #score strong{font-size:1.13rem}
+  #arena #shoot{display:flex;width:73px;height:73px;bottom:calc(var(--bottom) + 84px);border:2px solid var(--amber);font-weight:800}
+  #arena #steady{bottom:calc(var(--bottom) + 171px);width:46px;height:46px}
+  #arena #ammo{padding:8px 11px}
+  #arena #ammo strong{font-size:1.38rem}
+  #arena #flight{top:40%}
 }
-@media(max-width:520px){
-  #actions,#flight{right:10px}
-  #score,#pilot{left:10px}
-  #pilot{bottom:124px}
-  #arena #feedback{font-size:.8rem}
+@media(max-width:680px){
+  #angles{top:calc(var(--top) + 80px)}
+  #arena #angles button{height:32px}
+  #arena #feedback{top:calc(var(--top) + 132px);font-size:.76rem}
+  #arena #actions button{min-width:35px;padding:0 8px}
 }
-@media(max-height:440px){
-  #flight{top:54%}
-  #arena #flight button{height:34px}
-  #score,#actions{top:8px}
-  #pilot{bottom:16px}
+@media(max-width:490px){
+  #arena #ammo{left:auto;right:var(--pad);top:calc(var(--top) + 52px);bottom:auto;gap:1px 5px}
+  #arena #ammo strong{font-size:1.12rem}
+  #arena #ammo span,#arena #ammo small{font-size:.65rem}
+  #angles{left:var(--pad);transform:none}
+  #arena #angles button{font-size:.73rem;padding:0 7px}
 }
-#arena #perspective{position:absolute;left:var(--pad);top:calc(max(18px,env(safe-area-inset-top)) + 114px);padding:0 18px;background:var(--glass);border:1px solid #ffffff50;color:var(--amber)}
-#arena #perspective:hover{background:#21524b}
-#arena.walking #feedback{position:fixed;top:17%;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
-#arena.walking #loadout{transform:none;left:0;right:0}
-@media(pointer:coarse),(max-width:760px),(max-height:520px){
-  #arena #perspective{top:calc(max(18px,env(safe-area-inset-top)) + 84px);height:37px;font-size:.84rem}
-  #arena.walking #feedback{top:21%}
+@media(max-height:520px) and (min-width:491px){
+  #arena #actions button,#arena #angles button,#arena #flight button{padding:0 6px;min-width:33px;height:32px;font-size:.74rem}
+  #arena #flight{top:44%}
+  #arena.fps #flight{display:none}
+  #arena #pilot,#arena #shoot{bottom:calc(var(--bottom) + 69px);width:63px;height:63px}
+  #arena #steady{bottom:calc(var(--bottom) + 140px)}
+  #arena #feedback{top:calc(var(--top) + 50px)}
+  #arena #angles{top:var(--top)}
 }
-@media(max-width:520px){
-  #arena #perspective{left:10px}
-}
-@media(max-height:520px){
-  #arena.walking #feedback{top:4%}
-  #arena.walking #weapons button{height:48px}
-  #arena.walking #weapons small{display:none}
+#arena.locked :is(#flight,#steady,#actions,#angles){display:none}
+@media(min-width:761px) and (pointer:fine){
+  #arena.fps #flight{display:none}
 }

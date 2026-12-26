@@ -11,6 +11,9 @@ export function destructible(model,alt,patch){
     const {pos,right,up,back,d}=view
     const eye=pos.map((x,i)=>x+d*back[i])
     const ray=back.map((x,i)=>(right[i]*u+up[i]*v-x)/Math.hypot(u,v,1))
+    if(!d)return cast(eye,ray,.06) || {
+      x:eye[0]+500*ray[0],y:eye[1]+500*ray[1],z:eye[2]+500*ray[2],sky:true
+    }
     if(!origin)return cast(eye,ray,.8)
     // La caméra peut être derrière un mur. Viser devant le personnage, puis
     // vérifier le trajet depuis son épaule pour que les murs arrêtent le tir.
@@ -23,7 +26,7 @@ export function destructible(model,alt,patch){
   }
 
   function cast([ox,oy,oz],[dx,dy,dz],startAt){
-    let nearest=Infinity,target=null
+    let nearest=Infinity,target=null,normal,material
     for(const p of chunks){
       const x=p.x-ox,y=p.y-oy,z=p.z-oz
       const t=x*dx+y*dy+z*dz
@@ -49,12 +52,16 @@ export function destructible(model,alt,patch){
         const dist=(bx*qx+by*qy+bz*qz)/det
         if(dist>startAt&&dist<nearest){
           nearest=dist
+          const n=[ey*bz-ez*by,ez*bx-ex*bz,ex*by-ey*bx]
+          const scale=Math.sign(det)/Math.hypot(...n)
+          normal=n.map(a=>a*scale)
+          material=vertices[16*p.first+(i-start)*4+15]
           target=p.first>=groundEnd?p:null
         }
       }
     }
     if(!Number.isFinite(nearest))return null
-    return {target,x:ox+nearest*dx,y:oy+nearest*dy,z:oz+nearest*dz}
+    return {target,normal,material,x:ox+nearest*dx,y:oy+nearest*dy,z:oz+nearest*dz}
   }
 
   function damage(p,power){

@@ -21,9 +21,9 @@ export function walker(data,alt,scene,reduced){
     pose.lift=Math.min(2.6,.19*pose.d)
     return pose
   }
-  function move(side,forward,dt){
+  function move(side,forward,dt,speed=5.8){
     const [dx,dz]=direction(side,forward,camera.yaw)
-    const scale=5.8*dt/Math.max(1,Math.hypot(dx,dz))
+    const scale=speed*dt/Math.max(1,Math.hypot(dx,dz))
     const [x,z]=pos
     // Découper le pas et glisser le long d'un mur si une direction est bloquée.
     const n=Math.ceil(Math.hypot(dx,dz)*scale/.14)
@@ -99,5 +99,5 @@ export function walker(data,alt,scene,reduced){
       if(kick>.025)part(0,weapon===2?1.06:1.24,.19,.19,.24,0xffdf62)
     })
   }
-  return {camera,pos,move,view,refresh,shoulder,shoot,draw,get firing(){return recoil>0}}
+  return {camera,pos,get step(){return Math.sin(phase)*stride},move,view,refresh,shoulder,shoot,draw,get firing(){return recoil>0}}
 }
