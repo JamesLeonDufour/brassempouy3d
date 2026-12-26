@@ -43,7 +43,7 @@ function syncAddress(){
   if(grade)return
   if(mode!=='time')markSector(sceneKey)
   const photo=modal.open&&modal.classList.contains('gallery')
-  const key=mode==='game'?'jeu':photo?'archives/'+(photoIndex+1):
+  const key=mode==='game'?game.route||'jeu':photo?'archives/'+(photoIndex+1):
     mode==='time'?timeKey:mode==='cad'?'cadastre'+(parcelKey?'/'+parcelKey:''):sceneKey
   const hash=key?'#'+key:''
   if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)
@@ -62,7 +62,7 @@ function manorView(angle,ms){
 async function followAddress(){
   const id=++navigation
   const [key,arg='',other='',focus='']=location.hash.slice(1).toLowerCase().split('/')
-  if(key==='jeu'&&game)return
+  if(game&&key===(game.route||'jeu'))return
   game?.quit()
   grade?.close()
   modal.close()
@@ -70,7 +70,7 @@ async function followAddress(){
   if(key==='evolution'){await openTimeline(arg,other,focus);return}
   if(key==='nord'||key==='sud'){exploreSector(key,0);return}
   if(mode==='time')closeTimeline()
-  if(key==='jeu'){await startGame();return}
+  if(key==='jeu'||key==='destruction'){await startGame(key);return}
   if(key==='pente'){await showProfile([arg,other,focus]);return}
   if(key==='cadastre'){
     await switchMode(true)
@@ -464,13 +464,18 @@ function reset(){
   if(mode==='cad'){stop();camera=preset(0);invalidate()}
   else {closeStory();go(0)}
 }
-async function startGame(){
+async function startGame(key='jeu'){
+  if(key==='destruction'&&!draw){
+    syncAddress()
+    notify('Le mode destruction nécessite WebGL.')
+    return
+  }
   if(game||starting)return
   starting=true
   const startId=navigation
   try{
-    const {adventure}=await import('./jeu.js')
-    if(startId!==navigation&&location.hash!=='#jeu')return
+    const {adventure}=key==='destruction'?await import('./demolition/mode.js'):await import('./jeu.js')
+    if(startId!==navigation&&location.hash!=='#'+key)return
     if(mode==='cad')await switchMode(false)
     if(mode==='time')closeTimeline()
     modal.close()
@@ -480,7 +485,6 @@ async function startGame(){
     mode='game'
     document.body.classList.add('playing')
     $('quest').hidden=false
-    syncAddress()
     game=adventure($('quest'),world,alt,Boolean(draw),opts=>{
       Object.assign(camera,opts)
       invalidate()
@@ -493,7 +497,9 @@ async function startGame(){
       syncAddress()
       $('game').focus()
       invalidate()
-    },light)
+    },light,draw)
+    $('quest').setAttribute('aria-label',key==='destruction'?'Mode destruction':'Le carnet de la Dame')
+    syncAddress()
     invalidate()
   }catch(e){
     console.error(e)
@@ -528,7 +534,7 @@ async function showProfile(args=[]){
 }
 function actions(){
   $('slope').onclick=()=>showProfile(sceneKey==='nord'?['duc','720']:sceneKey==='sud'?['amou','480']:sceneKey.startsWith('bareit')?['48']:[])
-  $('game').onclick=startGame
+  $('game').onclick=()=>startGame()
   input(canvas)
   input(plan)
   $('tour').onclick=()=>showPlace(tour[0],0)

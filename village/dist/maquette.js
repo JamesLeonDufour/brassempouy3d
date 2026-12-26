@@ -15,7 +15,7 @@ function parse(p) {
   return ring
 }
 // Positions et couleur pré-éclairée dans un unique tampon intercalé de 16 octets par sommet.
-export function makeVillage(data,alt,trees,actor) {
+export function makeVillage(data,alt,trees,actor,destruction=false) {
   const rand=random(81267),pick=list=>list[Math.floor(rand()*list.length)]
   let buffer=new ArrayBuffer(actor?65536:16*524288),f=new Float32Array(buffer),u=new Uint8ClampedArray(buffer)
   let offset=0
@@ -355,15 +355,18 @@ export function makeVillage(data,alt,trees,actor) {
         box(X,Z,Y,.48,.42,10.3,0xeac88c,a)
       }
     }
+    if(destruction)batch()
     // Drapeau à la mairie
     const yy=alt(-36,44)
     box(-36,44,yy,.12,.12,9,0xeee9d5)
     ;[0x315888,0xfff7dc,0xd94e38].forEach((c,i)=>box(-35.6+i*.8,44,yy+7.25,.81,.11,1.52,c))
+    if(destruction)batch()
     for (const [x,z,r] of [[118,24,4],[134,34,4],[142,53,4],[152,73,3],[177,59,3.5]]) {
       const y=alt(x,z)
       frustum(x,z,y-.5,r*.88,r*.88,2.3,10,0xa57341)
       frustum(x,z,y+1.8,r,.23,3.7,10,0xe4b365)
       frustum(x,z,y+1.6,r,0,1,10,0x825c39)
+      if(destruction)batch()
     }
     // Silhouettes des reconstitutions animalières de l’ArchéoParc.
     for(const [x,z,r] of [[62,14,1.3],[68,19,.78],[95,21,1.1]]){
@@ -377,6 +380,7 @@ export function makeVillage(data,alt,trees,actor) {
         const a=j*.34
         box(x+(2.2+j*.15)*r,z+i*.49*r,base+(1.51-.38*sin(a))*r,.25*r,.1*r,.16*r,0xffe6b6)
       }
+      if(destruction)batch()
     }
     // Les trois évocations sculptées et les gradins du parvis.
     for(let j=0;j<6;j++)box(23+j*.5,55,y+7.25+j*.28,1.3,18,.3,0xc4a279,a)
@@ -386,6 +390,7 @@ export function makeVillage(data,alt,trees,actor) {
       frustum(X,Z,Y+1,.32,.6,1.2,8,0xe7cd9e)
       frustum(X,Z,Y+2.2,.6,.35,.4,8,0xe7cd9e)
     }
+    if(destruction)batch()
     // Mobilier des espaces publics du bourg.
     for(const [x,z] of lamps){
       const y=alt(x,z)
@@ -395,12 +400,14 @@ export function makeVillage(data,alt,trees,actor) {
       frustum(x,z,y+3.8,.18,.26,.45,4,0xffdb94,0,3)
       for(const a of [0,PI/2,PI,PI*1.5])frustum(x+.21*cos(a),z+.21*sin(a),y+3.8,.018,.018,.45,4,0x424239)
       frustum(x,z,y+4.25,.39,.04,.22,4,0x3e463c)
+      if(destruction)batch()
     }
     for(const [x,z] of [[-3,26],[0,24],[43,48],[20,156],[29,150]]){
       const y=alt(x,z)
       box(x,z,y+.44,1.95,.56,.14,0xa37543,-.17)
       box(x,z-.26,y+.6,1.95,.1,.42,0xa37543,-.17)
       for(const s of [-.79,.79])box(x+s,z,y-.2,.14,.4,.7,0x45473c)
+      if(destruction)batch()
     }
     batch()
     // L'entrée de la grotte, suggérée par un surplomb de calcaire irrégulier.
@@ -424,11 +431,13 @@ export function makeVillage(data,alt,trees,actor) {
       const v=.28+R()*1.25
       crown(x,y-.4,z,v,v*1.35,R()<.42?0x9e9679:0x688743,2)
     }
+    if(destruction)batch()
     for(let i=0;i<145;i++){
       const a=R()*TAU,d=18+R()*58
       const x=-1932+cos(a)*d,z=550+sin(a)*d
       if(z>547&&abs(x+1932+.3*(z-550))<13)continue
       tree([x,z,8+R()*11,0])
+      if(destruction){batch();chunks.at(-1).tree=true}
     }
     for(let i=0;i<13;i++){
       const x=-1932-i*.31,z=555+i
@@ -494,7 +503,7 @@ export function makeVillage(data,alt,trees,actor) {
   let shadowEnd=forestStart,outerShadowEnd=forestStart
   for(const {x,z,items} of [...cells.values()].sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z))){
     const first=offset/4
-    for(const t of items)tree(t)
+    for(const t of items){tree(t);if(destruction)batch()}
     groups.push({first,count:offset/4-first,x,z})
     if(abs(x)<390&&abs(z)<390)shadowEnd=offset/4
     if(abs(x)<600&&abs(z)<1250)outerShadowEnd=offset/4

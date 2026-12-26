@@ -292,17 +292,30 @@ export function renderer(canvas,data,alt) {
     gl.bindRenderbuffer(gl.RENDERBUFFER,rb)
     gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb)
-    gl.viewport(0,0,w,h)
-    gl.uniform3fv(gl.getUniformLocation(sun,'shadowFrame'),frame)
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    gl.drawArrays(gl.TRIANGLES,groundEnd,end-groundEnd)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-    gl.deleteFramebuffer(fb)
-    gl.deleteRenderbuffer(rb)
+    return ()=>{
+      gl.useProgram(sun)
+      bind(fixed)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+      gl.viewport(0,0,w,h)
+      gl.clearColor(1,1,1,1)
+      gl.uniform3fv(gl.getUniformLocation(sun,'shadowFrame'),frame)
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+      gl.drawArrays(gl.TRIANGLES,groundEnd,end-groundEnd)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+      gl.useProgram(main)
+    }
   }
-  shadowPass(2,2048,2048,[550,550,113],shadowEnd)
-  shadowPass(4,1024,2048,[1140,2500,30],outerShadowEnd)
-  gl.useProgram(main)
+  const nearShadow=shadowPass(2,2048,2048,[550,550,113],shadowEnd)
+  const farShadow=shadowPass(4,1024,2048,[1140,2500,30],outerShadowEnd)
+  render.shadows=()=>{nearShadow();farShadow()}
+  render.shadows()
+  // Reconstruire la copie CPU uniquement pour la durée d'une partie de démolition.
+  render.editable=()=>makeVillage(data,alt,trees,null,true)
+  render.patch=(first,bytes)=>{
+    gl.bindBuffer(gl.ARRAY_BUFFER,fixed)
+    gl.bufferSubData(gl.ARRAY_BUFFER,16*first,bytes)
+  }
   const loc=n=>gl.getUniformLocation(main,n)
   const uniforms=Object.fromEntries(['right','up','back','center','scale','timeOfDay','radius','playing','screen','feet','vf'].map(n=>[n,loc(n)]))
   for(const [i,n] of ['wideMap','nearMap','shadowMap'].entries())gl.uniform1i(loc(n),i)
@@ -311,7 +324,8 @@ export function renderer(canvas,data,alt) {
   const lampLocations=lamps.map(([x,z])=>[x,alt(x,z)+3.99,z])
   const lightSpots=loc('lanterns[0]')
   let street=false
-  return function render(view,light,w,h,dpr,actor){
+  return render
+  function render(view,light,w,h,dpr,actor){
     const {pos,right,up,back,focal,d}=view
     const width=Math.round(w*dpr),height=Math.round(h*dpr)
     if(canvas.width!==width||canvas.height!==height){
@@ -319,7 +333,8 @@ export function renderer(canvas,data,alt) {
       canvas.height=height
     }
     gl.viewport(0,0,width,height)
-    if(actor||view.walk){
+    const walking=actor&&!actor.effects||view.walk
+    if(walking){
       if(!street){
         texture(3)
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,streetTexture(data))
@@ -337,7 +352,7 @@ export function renderer(canvas,data,alt) {
     gl.uniform3f(uniforms.scale,focal*2/w,focal*2/h,d)
     gl.uniform1f(uniforms.radius,d)
     gl.uniform1f(uniforms.vf,focal/h)
-    gl.uniform1f(uniforms.playing,actor||view.walk?1:0)
+    gl.uniform1f(uniforms.playing,walking?1:0)
     gl.uniform2f(uniforms.screen,width,height)
     if(light===2){
       const dist=l=>(l[0]-pos[0])**2+(l[2]-pos[2])**2

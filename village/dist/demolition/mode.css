@@ -1,0 +1,49 @@
+#arena{--amber:#ffce69;--glass:#112e2bef;position:absolute;inset:0;color:#fffaf0;touch-action:none;font-variant-numeric:tabular-nums}
+#fire{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#arena :is(#score,#actions,#flight,#weapons,#feedback,#guide){background:var(--glass);border:1px solid #ffffff36;box-shadow:0 6px 18px #13211c36;border-radius:20px}
+#score,#actions,#flight,#loadout,#pilot{position:absolute}
+#score,#actions{top:max(18px,env(safe-area-inset-top))}
+#score{left:var(--pad);display:grid;grid-template-columns:auto auto;gap:3px 14px;padding:13px 19px;font-size:.78rem}
+#score small,#score strong{grid-column:span 2}
+#score small{letter-spacing:.18em;color:var(--amber);font-weight:800}
+#score strong{font-size:1.55rem}
+#trees{color:#abd9c6}
+#arena :is(#actions,#flight,#weapons){padding:5px;display:flex;gap:3px}
+#arena button{border-radius:15px;min-width:42px;height:42px;padding:0 10px}
+#arena button:hover{background:#ffffff24}
+#arena button[aria-pressed=true]{background:var(--amber);color:#182d27}
+#actions,#flight{right:var(--pad)}
+#actions button{font-size:.85rem}
+#flight{top:48%;transform:translateY(-50%);flex-direction:column}
+#turn{font-size:1.6rem}
+#pilot{bottom:52px;left:var(--pad);width:100px;aspect-ratio:1;border:2px solid #ffffff9e;background:#112e2b77;border-radius:100%;display:grid;place-items:center;cursor:move}
+#pilot i{border-radius:100%;width:42%;height:42%;background:#fffaf0;box-shadow:var(--shadow)}
+#loadout{bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:9px;pointer-events:none}
+#weapons{pointer-events:auto}
+#weapons button{width:128px;height:82px;flex-direction:column;gap:0}
+#weapons svg{width:55px;height:28px;fill:currentColor}
+#weapons small{font-size:.74rem;opacity:.85}
+#arena #feedback{padding:7px 15px;color:var(--amber);font-weight:750}
+#feedback:empty{display:none}
+#guide{font-size:.8rem;padding:6px 16px;white-space:nowrap}
+@media(pointer:coarse),(max-width:760px),(max-height:520px){
+  #guide,#rebuild span{display:none}
+  #weapons button{width:90px;height:68px;font-size:.87rem}
+  #weapons small{font-size:.64rem}
+  #pilot{width:78px;bottom:32px}
+  #loadout{bottom:max(22px,env(safe-area-inset-bottom))}
+  #score{padding:10px 12px;gap:0 8px;font-size:.71rem}
+  #score strong{font-size:1.16rem}
+}
+@media(max-width:520px){
+  #actions,#flight{right:10px}
+  #score,#pilot{left:10px}
+  #pilot{bottom:124px}
+  #arena #feedback{font-size:.8rem}
+}
+@media(max-height:440px){
+  #flight{top:54%}
+  #arena #flight button{height:34px}
+  #score,#actions{top:8px}
+  #pilot{bottom:16px}
+}

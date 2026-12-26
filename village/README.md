@@ -183,6 +183,7 @@ Avec Node.js 22 récent ou 24, sans installation npm, lancer les vérifications 
 
 ```powershell
 node scripts/verifier.mjs
+node scripts/test-destruction.mjs
 Get-ChildItem dist/*.js | ForEach-Object { node --check $_.FullName }
 ```
 
