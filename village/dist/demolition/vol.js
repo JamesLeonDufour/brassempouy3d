@@ -1,4 +1,5 @@
 import {clamp} from '../terrain.js'
+import {tomcat} from './tomcat.js'
 import {frame,spitfire} from './spitfire.js'
 
 const {sin,cos,hypot}=Math
@@ -8,7 +9,11 @@ const cameras=['Poursuite','Cockpit','Plongée']
 
 export function flight(alt,scene,reduced){
   const plane={}
-  let bomb,follow,ready,gun,returning,height
+  let bomb,follow,ready,gun,returning,height,jet=false
+  function select(model){
+    jet=model==='f14'
+    plane.flash=0
+  }
   let camera=0,pan=0,tilt=0,orbiting=false,zoom=1
   function center(){
     pan=tilt=0
@@ -27,8 +32,10 @@ export function flight(alt,scene,reduced){
   function reset(){
     center()
     zoom=1
-    height=62
-    Object.assign(plane,{x:-16,z:166,y:alt(-16,166)+height,yaw:0,roll:0,pitch:0,speed:26,prop:0,side:1,flash:0})
+    height=jet?82:62
+    const z=jet?315:166
+    Object.assign(plane,{x:-16,z,y:alt(-16,z)+height,yaw:0,roll:0,pitch:0,
+      speed:jet?54:26,prop:0,side:1,flash:0,sweep:0})
     bomb=null
     returning=false
     ready=gun=follow=0
@@ -39,7 +46,7 @@ export function flight(alt,scene,reduced){
     gun=.082
     plane.side*=-1
     plane.flash=reduced?0:.065
-    const origin=frame(plane)(2.1*plane.side,0,1.76)
+    const origin=jet?frame(plane)(-.75,0,6):frame(plane)(2.1*plane.side,0,1.76)
     const hit=scene.aim(view,u,v,origin)
     return {hit,origin}
   }
@@ -67,7 +74,9 @@ export function flight(alt,scene,reduced){
     }
     p.roll+=(clamp(side,-1,1)*.92-p.roll)*ease
     p.yaw-=p.roll*dt*1.14
-    p.speed+=((boost?43:26)-p.speed)*ease
+    const speed=jet?(boost?96:54):(boost?43:26)
+    p.speed+=(speed-p.speed)*ease
+    p.sweep+=((jet?clamp((p.speed-54)/42,0,1):0)-p.sweep)*(1-Math.exp(-dt*3))
     height=clamp(height+clamp(climb,-1,1)*dt*31,40,180)
     p.x-=sin(p.yaw)*dt*p.speed
     p.z-=cos(p.yaw)*dt*p.speed
@@ -96,7 +105,7 @@ export function flight(alt,scene,reduced){
     const lens=Math.max(h*.82,w*.53)
     if(camera===1){
       // La caméra se trouve au-dessus du siège et suit les trois axes du fuselage.
-      const [x,y,z]=frame(p)(0,1.34,-.6)
+      const [x,y,z]=jet?frame(p)(0,1.85,4.9):frame(p)(0,1.34,-.6)
       const axis=frame({...p,x:0,y:0,z:0,roll:reduced?0:p.roll})
       const a=cos(pan),b=sin(pan),c=cos(.115+tilt),s=sin(.115+tilt)
       const axes=[axis(a,0,b),axis(-b*s,c,a*s),axis(b*c,s,-a*c)]
@@ -104,11 +113,12 @@ export function flight(alt,scene,reduced){
     }
     const blend=tracking(),top=camera===2
     const yaw=p.yaw+pan*(1-blend)
-    const back=blend*3.2
+    const back=blend*(jet?13:3.2)
     const x=p.x+sin(yaw)*back,z=p.z+cos(yaw)*back
     const distance=top?Math.max(43,27*h/w):Math.max(20,18*lens/w)
-    const d=mix(distance*zoom,Math.max(105,62+27*h/w),blend)
-    const base=top?.9-p.pitch*.38:.22-p.pitch*.73
+    const chase=jet?distance*1.72:distance
+    const d=mix(chase*zoom,Math.max(jet?155:105,62+(jet?47:27)*h/w),blend)
+    const base=top?(jet?.74:.9)-p.pitch*.38:.22-p.pitch*.73
     const pitch=mix(clamp(base+tilt,-.45,1.53),1.53,blend)
     const lift=p.y-alt(x,z)+mix(d*(top?.115:.18),-height*.31,blend)
     const roll=top||reduced?0:p.roll*.28*(1-blend)
@@ -116,7 +126,8 @@ export function flight(alt,scene,reduced){
     return {x,z,lift,d,pitch,yaw,walk:false,air:{roll,lens:top?narrow:mix(lens,narrow,blend)}}
   }
   function draw(tools){
-    spitfire(tools,plane,camera===1)
+    if(jet)tomcat(tools,plane,camera===1)
+    else spitfire(tools,plane,camera===1)
     if(!bomb)return
     const [x,y,z]=bomb.pos
     tools.frustum(x,z,y,.21,.38,1.2,8,0x283228)
@@ -137,7 +148,8 @@ export function flight(alt,scene,reduced){
     ctx.strokeStyle='#ffd176';ctx.lineWidth=2;ctx.stroke()
     ctx.restore()
   }
-  return {advance,view,reset,fire,drop,draw,marker,change,orbit,
+  return {advance,view,reset,fire,drop,draw,marker,change,orbit,select,
+    get jet(){return jet},
     release(){
       pan=Math.atan2(sin(pan),cos(pan))
       orbiting=false

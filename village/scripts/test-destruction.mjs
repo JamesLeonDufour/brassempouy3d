@@ -144,3 +144,49 @@ plane.reset()
 assert.deepEqual(camera().back,start.back)
 assert.equal(camera().d,start.d)
 console.log('Vue de poursuite, regard libre, zoom, roulis du cockpit et caméra plongeante vérifiés.')
+
+plane.select('f14')
+plane.reset()
+assert.ok(plane.jet)
+assert.equal(plane.speed,194)
+const jetView=camera()
+const span=()=>{
+  const xs=[]
+  plane.draw({face(vertices){
+    for(const point of vertices){
+      assert.ok(point.every(Number.isFinite))
+      xs.push(point[0])
+    }
+  }})
+  return Math.max(...xs)-Math.min(...xs)
+}
+const openWings=span()
+assert.ok(openWings>18)
+const cannon=plane.fire(jetView,0,0)
+assert.ok(cannon.hit.z<cannon.origin[2]&&cannon.origin[2]<jetView.pos[2])
+for(let i=0;i<35;i++)plane.advance(.05,0,0,true)
+assert.ok(plane.speed>340)
+assert.ok(span()<openWings*.8,'La voilure du Tomcat se replie à grande vitesse')
+plane.change()
+assert.equal(camera().d,0)
+assert.ok(span()>9)
+plane.change()
+assert.ok(camera().back[1]>.6)
+plane.change()
+assert.ok(plane.drop())
+// Le recul de la caméra dépend de l’envergure. Comparer la position de l’avion.
+const position=()=>{
+  const [x,,z]=camera().pos
+  return [x,plane.altitude,z]
+}
+const before=position()
+plane.select('avion')
+assert.ok(!plane.jet)
+assert.deepEqual(position(),before)
+assert.ok(!plane.drop(),'Changer d’avion doit conserver le délai de rechargement')
+let hit
+for(let i=0;i<50&&!hit;i++)hit=plane.advance(.05,0,0,false)
+assert.ok(hit,'La bombe reste en vol après le changement d’avion')
+plane.reset()
+assert.deepEqual(camera().pos,start.pos)
+console.log('Tomcat, ailes mobiles, cockpit, vitesse et passage en vol au Spitfire vérifiés.')

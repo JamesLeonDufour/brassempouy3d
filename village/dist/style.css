@@ -238,3 +238,13 @@ dialog.large{width:95vw}
 .share-url{display:block;max-width:100%;margin:7px auto;padding:6px;border:1px solid var(--line);border-radius:8px}
 .gallery-head .share-url{min-width:0;margin-right:40px}
 @media(max-width:415px){.gallery-head{gap:7px;padding:14px}.gallery-head .copy-link{font-size:.78rem}}
+
+#planes{position:absolute;top:calc(100% + 7px);right:0;display:flex;align-items:center;gap:6px;padding:0 14px;height:40px;background:var(--pine);color:var(--paper);border:2px solid var(--paper);box-shadow:var(--shadow);border-radius:24px;text-decoration:none;font-size:.86rem;font-weight:700;white-space:nowrap}
+#planes svg{transform:rotate(35deg);color:#ffdf91}
+#planes:hover{background:#12372e}
+@media(max-width:740px),(max-height:570px){
+  #planes{height:34px;padding:0 10px;font-size:.8rem}
+}
+@media(max-height:570px) and (orientation:landscape){
+  #controls{top:130px}
+}

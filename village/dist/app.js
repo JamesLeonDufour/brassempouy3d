@@ -70,7 +70,7 @@ async function followAddress(){
   if(key==='evolution'){await openTimeline(arg,other,focus);return}
   if(key==='nord'||key==='sud'){exploreSector(key,0);return}
   if(mode==='time')closeTimeline()
-  if(key==='jeu'||key==='destruction'||key==='avion'){await startGame(key);return}
+  if(key==='jeu'||key==='destruction'||key==='avion'||key==='f14'){await startGame(key);return}
   if(key==='pente'){await showProfile([arg,other,focus]);return}
   if(key==='cadastre'){
     await switchMode(true)
@@ -496,9 +496,9 @@ async function startGame(key='jeu'){
       document.body.classList.remove('playing')
       $('quest').hidden=true
       syncAddress()
-      $('game').focus()
+      $(demolition?'planes':'game').focus()
       invalidate()
-    },light,draw,key==='avion'?3:0,syncAddress)
+    },light,draw,key,syncAddress)
     $('quest').setAttribute('aria-label',demolition?'Mode destruction':'Le carnet de la Dame')
     syncAddress()
     invalidate()

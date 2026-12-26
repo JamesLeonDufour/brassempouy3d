@@ -88,6 +88,14 @@ Choisir **Jouer** ou ouvrir [le jeu](https://jamesleondufour.github.io/brassempo
 - Le stockage local du navigateur conserve uniquement le nombre d’étapes terminées sous la clé `brassempouy-carnet-v1`. Une partie reprise repart du début du trajet en cours. Après la septième réussite, « Rejouer » remet le compteur à zéro. Sans stockage, la progression ne persiste pas après le rechargement.
 - On peut quitter le parcours pour explorer les secteurs nord et sud à pied, puis rejoindre la prochaine halte avec « Suivre ». Les collisions concernent les emprises bâties et les limites du terrain de jeu. La liaison avec les grottes est virtuelle. En dehors de WebGL, le parcours et les énigmes fonctionnent sur le plan. Les itinéraires de jeu ne donnent aucun droit d’accès aux propriétés privées ni au site archéologique.
 
+### Avions 3D
+
+Le lien **Avions 3D** sous **Jouer** lance le [Spitfire](https://jamesleondufour.github.io/brassempouy3d/village/dist/#avion). Le [F-14 Tomcat](https://jamesleondufour.github.io/brassempouy3d/village/dist/#f14) est aussi accessible directement. Ce jeu d’arcade nécessite WebGL. Les boutons du haut ou **V** permettent de choisir FPS, Personnage, Spitfire ou F-14 Tomcat. Changer d’avion conserve la position en vol. Les dégâts sont temporaires et disparaissent en quittant le jeu.
+
+- Piloter avec le joystick ou les flèches. Maintenir **Maj** ou toucher le compteur pour accélérer. Les ailes du F-14 se replient à grande vitesse.
+- **C** change de caméra entre poursuite, cockpit et plongée. Glisser pour regarder autour de soi. **H** masque ou réaffiche les commandes.
+- **Espace** ou **TIR** pour tirer, **B** ou **Bombe** pour larguer, **R** ou **Retour** pour refaire une approche du village.
+
 ## Ce qui est mesuré et ce qui est interprété
 
 - Les 556 empreintes du plan cadastral alimentent la maquette. Le clocher, la nef et le musée utilisent trois emprises spécifiques. Le manoir de Bareit, son porche et ses annexes font l’objet d’un modèle particulier sur quatre emprises. Pour le reste du bâti, les pans sont calculés hors ligne à partir du squelette droit des contours. Le rendu utilise les altitudes IGN du bas et du haut du toit lorsqu’elles sont cohérentes avec le relief. Les seuils des maisons et les soubassements suivent le terrain devant chaque façade. Les pentes des toits sont bornées et les cheminées, corniches, soubassements, menuiseries et plantations sont stylisés.

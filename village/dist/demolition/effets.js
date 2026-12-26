@@ -32,22 +32,33 @@ export function acoustics(){
     amp.connect(output)
     src.start(t);src.stop(t+duration)
   }
-  function engine(speed){
+  function engine(speed,jet=false){
     if(!audio)return
-    if(!speed){
+    if(!speed||motor?.jet!==jet){
       motor?.stop()
       motor=null
-      return
+      if(!speed)return
     }
     if(!motor){
-      motor=audio.createOscillator()
-      motor.type='triangle'
+      const source=jet?audio.createBufferSource():audio.createOscillator()
       const gain=audio.createGain()
-      gain.gain.value=.075
-      motor.connect(gain).connect(output)
-      motor.start()
+      let tone=source.frequency
+      if(jet){
+        source.buffer=noise
+        source.loop=true
+        const filter=audio.createBiquadFilter()
+        tone=filter.frequency
+        source.connect(filter).connect(gain)
+      }else{
+        source.type='triangle'
+        source.connect(gain)
+      }
+      gain.gain.value=jet?.14:.075
+      gain.connect(output)
+      source.start()
+      motor={jet,tone,stop:()=>source.stop()}
     }
-    motor.frequency.setTargetAtTime(35+speed*.52,audio.currentTime,.065)
+    motor.tone.setTargetAtTime(jet?190+speed*2.7:35+speed*.52,audio.currentTime,.065)
   }
   function play(event){
     if(event==='load'){

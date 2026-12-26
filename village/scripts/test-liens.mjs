@@ -40,6 +40,8 @@ async function go(hash,ready){
 }
 await import('../dist/app.js')
 await until(()=>get('loading').hidden)
+assert.equal(get('game').nextElementSibling,get('planes'))
+assert.equal(get('planes').getAttribute('href'),'#avion')
 assert.equal(document.querySelector('.view.active').textContent,'Le manoir')
 get('views').querySelector('.active').click()
 for(const [id,key] of [['street','rue'],['yard','cour'],['arch','porche']]){

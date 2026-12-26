@@ -6,7 +6,7 @@ import {destructible} from './impacts.js'
 import {weapons,arsenal,hands} from './arsenal.js'
 import {effects,acoustics,reticle} from './effets.js'
 
-export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,address){
+export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='destruction',address){
   const scene=destructible(draw.editable(),alt,draw.patch)
   const life=new AbortController()
   const on=(el,event,fn)=>el.addEventListener(event,fn,{signal:life.signal})
@@ -16,15 +16,17 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   const fx=effects(reduced),audio=acoustics(),kit=arsenal()
   const player=walker(data,alt,scene,reduced)
   const plane=flight(alt,scene,reduced)
-  const drone={x:0,z:0,lift:10,d:112,pitch:.76,yaw:0,walk:false}
+  const modes=['FPS','Personnage','Spitfire','F-14 Tomcat']
+  const routes=['destruction','destruction','avion','f14']
+  const cam=player.camera
   const keys=new Set(),fragments=[],traces=[]
   let projection,w,h,frame=0,last=0,weapon=0,rocket=null,dirty=false
   let destroyed=0,trees=0,aim=null,drag=null,stick=null,sound=false
   let dx=0,dz=0,shadowTime=0,messageTimer,touchTimer,lockUnavailable=false
-  let mode=0,cam=player.camera,kick=0,focus=0,steady=false,hitTime=0
+  let mode=0,kick=0,focus=0,steady=false,hitTime=0
   let sway=0,trigger=null,lightTime=0,lightPos=null,flashTime=0,loading=0
   let jump=0,velocity=0,crouch=0,day=light,scale=1
-  const fps=()=>mode===0,walking=()=>mode<2,flying=()=>mode===3
+  const fps=()=>mode===0,walking=()=>mode<2,flying=()=>mode>=2
   const locked=()=>document.pointerLockElement===canvas
   const moving=()=>dx||dz||['a','d','w','s','z','q','ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].some(k=>keys.has(k))
   root.innerHTML=`
@@ -38,14 +40,13 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
         <button id="rebuild" aria-label="Reconstruire le village" title="Reconstruire le village"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg></button>
         <button id="leaveArena" aria-label="Quitter le mode destruction" title="Quitter">${icon('close')}</button>
       </div>
-      <div id="angles" role="group" aria-label="Caméra (V)">
-        ${['FPS','Personnage','Survol','Spitfire'].map((name,i)=>`<button data-angle="${i}">${name}</button>`).join('')}
+      <div id="angles" role="group" aria-label="Mode de jeu (V)">
+        ${modes.map((name,i)=>`<button data-angle="${i}">${name}</button>`).join('')}
       </div>
       <div id="flight">
         <button id="nearer" aria-label="Zoom avant">${icon('plus')}</button>
         <button id="farther" aria-label="Zoom arrière">${icon('minus')}</button>
         <button id="turn" aria-label="Tourner la vue">↻</button>
-        <button id="next" title="Structure suivante (N)" aria-label="Structure suivante">${icon('locate')}</button>
       </div>
       <div id="pilot" aria-label="Glisser pour se déplacer"><i></i></div>
       <button id="steady" title="Visée précise" aria-label="Visée précise" aria-pressed="false">${icon('locate')}</button>
@@ -112,7 +113,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   get('ammo').onclick=()=>reload(performance.now())
   get('sound').onclick=()=>{
     sound=!sound&&audio.enable()
-    audio.engine(sound&&flying()?plane.speed:0)
+    audio.engine(sound&&flying()?plane.speed:0,plane.jet)
     get('sound').setAttribute('aria-pressed',String(sound))
     if(sound)audio.play('load')
   }
@@ -136,24 +137,24 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
       const [x,z]=player.pos
       view({x,z,d:0,walk:true,lift:1.63+jump-.52*crouch+(reduced?0:Math.abs(player.step)*.035),
         pitch:cam.pitch-kick*weapons[weapon].kick,yaw:cam.yaw,zoom:scale*(1+.58*focus)})
-    }else view(walking()?player.view():drone)
+    }else view(player.view())
   }
   function perspective(i,init=false){
     stop()
     if(locked())document.exitPointerLock()
-    if(i===2&&walking())Object.assign(drone,{x:player.pos[0],z:player.pos[1],yaw:cam.yaw})
-    if(i===3&&!flying())resetFlight()
+    if(i>=2){
+      plane.select(routes[i])
+      if(!flying())resetFlight()
+    }
     mode=i
     if(!flying())panorama(false)
-    audio.engine(sound&&flying()?plane.speed:0)
+    audio.engine(sound&&flying()?plane.speed:0,plane.jet)
     if(flying()){
       instruments()
       request()
     }
-    cam=walking()?player.camera:drone
     if(mode===1)cam.pitch=clamp(cam.pitch,-.2,.95)
     angles.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===mode)))
-    get('next').hidden=mode!==2
     get('arena').classList.toggle('flying',flying())
     get('arena').classList.toggle('fps',fps())
     get('steady').hidden=!fps()
@@ -263,10 +264,10 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     const spread=kit.spread(now,moving(),focus>.5||crouch>.5)
     if(!kit.fire(now))return
     if(sound)audio.play(weapon)
-    const {focal,pos,d,back,up,right}=projection
+    const {focal,pos,back,up,right}=projection
     const u=(x-w/2)/focal+(Math.random()-.5)*spread
     const v=(h/2-y)/focal+(Math.random()-.5)*spread
-    const shoulder=walking()?player.shoulder():null
+    const shoulder=player.shoulder()
     const groups=new Map()
     let origin
     // Les plombs rencontrent tous la scène avant le premier effondrement.
@@ -276,8 +277,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
       if(!hit)continue
       if(!origin){
         if(fps())origin=pos.map((p,j)=>p-back[j]*.64+right[j]*.14*(1-focus)-up[j]*.1)
-        else if(walking())origin=player.shoot(hit,weapon)
-        else origin=pos.map((p,j)=>p+back[j]*(d-6)-up[j]*1.8+right[j]*1.1)
+        else origin=player.shoot(hit,weapon)
       }
       if(weapon===2&&!reduced){
         const distance=Math.hypot(hit.x-origin[0],hit.y-origin[1],hit.z-origin[2])
@@ -387,13 +387,8 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(flying()){
       const hit=plane.advance(dt,side,-forward,down('Shift')||boost.getAttribute('aria-pressed')==='true')
       if(hit)impact(hit,2,null)
-      if(sound&&!document.hidden)audio.engine(plane.speed)
+      if(sound&&!document.hidden)audio.engine(plane.speed,plane.jet)
       instruments()
-    }else if(mode===2){
-      const speed=cam.d*.46*dt/Math.max(1,Math.hypot(side,forward))
-      const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw)
-      cam.x=clamp(cam.x+speed*(side*c+forward*s),-3300,3300)
-      cam.z=clamp(cam.z+speed*(forward*c-side*s),-3300,3300)
     }
     fx.advance(dt)
     for(let i=fragments.length-1;i>=0;i--){
@@ -425,24 +420,9 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   function zoom(factor){
     if(flying())return plane.zoom(factor)
     if(fps())scale=clamp(scale/factor,.85,1.65)
-    else cam.d=walking()?clamp(cam.d*factor,7.5,26):clamp(cam.d*factor,55,600)
+    else cam.d=clamp(cam.d*factor,7.5,26)
     updateView()
   }
-  let previousTarget=null
-  function next(){
-    let nearest=Infinity,choice
-    for(const p of scene.buildings){
-      const distance=Math.hypot(p.x-cam.x,p.z-cam.z)
-      if(scene.standing(p)&&distance<nearest&&p!==previousTarget){choice=p;nearest=distance}
-    }
-    if(!choice&&previousTarget&&scene.standing(previousTarget))choice=previousTarget
-    if(choice){
-      previousTarget=choice
-      Object.assign(cam,{x:choice.x,z:choice.z,lift:choice.y-alt(choice.x,choice.z)+2,pitch:1.04,d:Math.max(85,choice.r*4)})
-      updateView()
-    }
-  }
-  get('next').onclick=next
   get('nearer').onclick=()=>zoom(.8)
   get('farther').onclick=()=>zoom(1.25)
   get('turn').onclick=()=>{cam.yaw+=Math.PI/4;updateView()}
@@ -455,7 +435,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(flying())return plane.orbit(x*6/innerWidth,y*2.7/innerHeight)
     const speed=fps()?.003/(1+focus*.68):.006
     cam.yaw+=x*speed
-    cam.pitch=clamp(cam.pitch+y*speed,fps()?-1.42:walking()?-.25:.55,fps()?1.42:walking()?.94:1.53)
+    cam.pitch=clamp(cam.pitch+y*speed,fps()?-1.42:-.25,fps()?1.42:.94)
     if(!reduced)sway=clamp(x*.05,-1,1)
     updateView()
     request()
@@ -586,11 +566,10 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
     if(k==='Escape'&&get('arena').classList.contains('panorama')){panorama(false);return}
     if(k==='Escape'){if(locked())document.exitPointerLock();else quit();return}
     if(!e.repeat){
-      if(k==='n'&&mode===2)next()
       if(k==='b')drop()
       if(k==='c'&&flying())cameraPlane.click()
       if(k==='h'&&flying())clearView.click()
-      if(k==='v')perspective((mode+1)%4)
+      if(k==='v')perspective((mode+1)%modes.length)
       if(k==='l')get('sunGame').click()
       if(k==='m')get('sound').click()
       if(k==='r')flying()?approach():reload(performance.now())
@@ -611,7 +590,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   on(window,'keyup',e=>keys.delete(keyOf(e)))
   function reset(){
     stop()
-    rocket=previousTarget=null
+    rocket=null
     traces.length=fragments.length=0
     destroyed=trees=kick=loading=flashTime=hitTime=lightTime=0
     scene.reset()
@@ -641,10 +620,10 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial=0,add
   get('rebuild').onclick=reset
   get('leaveArena').onclick=quit
   lighting(day)
-  perspective(initial,true)
+  perspective(Math.max(0,routes.indexOf(initial)),true)
   select(0)
   score()
   if(flying())report(touch?'Glisse pour regarder · Touche pour tirer':'Glisse pour regarder autour · C pour changer de vue')
   else report(touch?'Glisse pour viser · Maintiens TIR':'Clic pour jouer · Échap pour libérer la souris')
-  return {get route(){return flying()?'avion':'destruction'},actor,overlay,quit,get light(){return day}}
+  return {get route(){return routes[mode]},actor,overlay,quit,get light(){return day}}
 }
