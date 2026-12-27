@@ -16,8 +16,8 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
   const fx=effects(reduced),audio=acoustics(),kit=arsenal()
   const player=walker(data,alt,scene,reduced)
   const plane=flight(alt,scene,reduced)
-  const modes=['FPS','Personnage','Spitfire','F-14 Tomcat']
-  const routes=['destruction','destruction','avion','f14']
+  const modes=['FPS','Personnage','Spitfire','F-14 Tomcat','Paramoteur']
+  const routes=['destruction','destruction','avion','f14','paramoteur']
   const cam=player.camera
   const keys=new Set(),fragments=[],traces=[]
   let projection,w,h,frame=0,last=0,weapon=0,rocket=null,dirty=false
@@ -57,6 +57,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
       <div id="cockpit">
         <button id="cameraPlane" title="Changer de vue (C)" aria-label="Changer de vue (C)"></button>
         <span id="altitude"></span><button id="airspeed" title="Accélérer (Maj)" aria-pressed="false"></button>
+        <button id="glide" title="Couper ou relancer le moteur (E)" hidden>Planer</button>
         <button id="approach" title="Revenir au village (R)">Retour</button>
       </div>
       <button id="bomb" title="Lâcher une bombe (B)" aria-label="Lâcher une bombe">
@@ -78,8 +79,14 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
     messageTimer=setTimeout(()=>{get('feedback').textContent=''},1450)
   }
   function guide(){
-    get('guide').textContent=flying()?'Flèches pour piloter · Glisser pour regarder · C vue · Espace tir · B bombe · H paysage':fps()?(locked()?'Souris · Clic droit pour viser · R recharger · Échap libérer':'Clic pour viser à la souris · ZQSD marcher · V caméra'):
-      'ZQSD ou flèches · Clic pour tirer · Clic droit glissé pour tourner'
+    const label=get('guide')
+    if(flying())label.textContent=plane.paramotor?
+      'Flèches pour piloter · E planer · C vue · H paysage · Espace tir · B bombe':
+      'Flèches pour piloter · Glisser pour regarder · C vue · Espace tir · B bombe · H paysage'
+    else if(fps())label.textContent=locked()?
+      'Souris · Clic droit pour viser · R recharger · Échap libérer':
+      'Clic pour viser à la souris · ZQSD marcher · V caméra'
+    else label.textContent='ZQSD ou flèches · Clic pour tirer · Clic droit glissé pour tourner'
   }
   function score(){
     get('count').textContent=destroyed+' / '+scene.buildings.length
@@ -113,7 +120,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
   get('ammo').onclick=()=>reload(performance.now())
   get('sound').onclick=()=>{
     sound=!sound&&audio.enable()
-    audio.engine(sound&&flying()?plane.speed:0,plane.jet)
+    audio.engine(sound&&flying()&&!plane.gliding?plane.speed:0,plane.jet)
     get('sound').setAttribute('aria-pressed',String(sound))
     if(sound)audio.play('load')
   }
@@ -148,7 +155,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
     }
     mode=i
     if(!flying())panorama(false)
-    audio.engine(sound&&flying()?plane.speed:0,plane.jet)
+    audio.engine(sound&&flying()&&!plane.gliding?plane.speed:0,plane.jet)
     if(flying()){
       instruments()
       request()
@@ -156,6 +163,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
     if(mode===1)cam.pitch=clamp(cam.pitch,-.2,.95)
     angles.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===mode)))
     get('arena').classList.toggle('flying',flying())
+    glide.hidden=!flying()||!plane.paramotor
     get('arena').classList.toggle('fps',fps())
     get('steady').hidden=!fps()
     get('shoot').hidden=!fps()&&!flying()
@@ -178,9 +186,22 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
     instruments()
     updateView()
   }
-  boost.onclick=()=>boost.setAttribute('aria-pressed',String(boost.getAttribute('aria-pressed')!=='true'))
+  boost.onclick=()=>{
+    if(plane.gliding)plane.glide()
+    boost.setAttribute('aria-pressed',String(boost.getAttribute('aria-pressed')!=='true'))
+  }
+  const glide=get('glide')
+  glide.onclick=()=>{
+    plane.glide()
+    if(plane.gliding)boost.setAttribute('aria-pressed','false')
+    instruments()
+  }
   function instruments(){
     const display=(el,text)=>{if(el.textContent!==text)el.textContent=text}
+    if(plane.paramotor&&glide.getAttribute('aria-pressed')!==String(plane.gliding)){
+      display(glide,plane.gliding?'Relancer':'Planer')
+      glide.setAttribute('aria-pressed',String(plane.gliding))
+    }
     display(cameraPlane,plane.camera)
     display(get('altitude'),plane.altitude+' m')
     display(boost,plane.returning?'Demi-tour':plane.speed+' km/h')
@@ -387,7 +408,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
     if(flying()){
       const hit=plane.advance(dt,side,-forward,down('Shift')||boost.getAttribute('aria-pressed')==='true')
       if(hit)impact(hit,2,null)
-      if(sound&&!document.hidden)audio.engine(plane.speed,plane.jet)
+      if(sound&&!document.hidden)audio.engine(plane.gliding?0:plane.speed,plane.jet)
       instruments()
     }
     fx.advance(dt)
@@ -567,6 +588,7 @@ export function adventure(root,data,alt,webgl,view,exit,light,draw,initial='dest
     if(k==='Escape'){if(locked())document.exitPointerLock();else quit();return}
     if(!e.repeat){
       if(k==='b')drop()
+      if(k==='e'&&flying()&&plane.paramotor)glide.click()
       if(k==='c'&&flying())cameraPlane.click()
       if(k==='h'&&flying())clearView.click()
       if(k==='v')perspective((mode+1)%modes.length)

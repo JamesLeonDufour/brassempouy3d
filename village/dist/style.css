@@ -248,3 +248,7 @@ dialog.large{width:95vw}
 @media(max-height:570px) and (orientation:landscape){
   #controls{top:130px}
 }
+@media(max-width:570px) and (orientation:landscape){
+  nav{left:calc(50% - 18px)}
+  header nav button{padding:0 4px;font-size:.73rem}
+}

@@ -106,7 +106,7 @@
   #arena:not(.flying):not(.locked) #angles{top:calc(var(--top) + 117px)}
   #arena:not(.flying) #feedback{top:calc(var(--top) + 164px)}
 }
-@media(max-height:520px) and (min-width:560px){
+@media(max-height:520px) and (min-width:491px){
   #arena.flying #cockpit{bottom:var(--bottom);gap:8px;font-size:.73rem}
   #arena.flying :is(#shoot,#bomb){height:60px;width:60px}
   #arena.flying #bomb{right:calc(var(--pad) + 68px)}
@@ -134,4 +134,23 @@
 @media(min-width:491px) and (max-width:620px) and (max-height:520px){
   #arena #angles{top:calc(var(--top) + 68px)}
   #arena #feedback{top:calc(var(--top) + 114px)}
+}
+#arena #glide[aria-pressed=false]{background:#244c4b;color:#b8ffe1}
+@media(max-width:900px){
+  #arena #angles button{min-width:0;padding:0 6px;font-size:.74rem}
+}
+@media(max-width:760px){
+  #arena #angles{top:calc(var(--top) + 77px)}
+  #arena #actions button{min-width:31px}
+  #arena #feedback{top:calc(var(--top) + 128px)}
+}
+@media(max-width:400px){
+  #arena #angles button{font-size:.68rem;padding:0 4px}
+  #arena.flying #cockpit{gap:4px;padding:3px;font-size:.72rem}
+  #arena.flying #cockpit button{padding:0 5px;font-size:.72rem}
+}
+@media(max-width:350px){
+  #arena #angles button{font-size:.63rem;padding:0 3px}
+  #arena.flying #cockpit button{padding:0 4px;font-size:.67rem}
+  #arena.flying #cameraPlane{min-width:54px}
 }

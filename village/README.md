@@ -90,10 +90,11 @@ Choisir **Jouer** ou ouvrir [le jeu](https://jamesleondufour.github.io/brassempo
 
 ### Avions 3D
 
-Le lien **Avions 3D** sous **Jouer** lance le [Spitfire](https://jamesleondufour.github.io/brassempouy3d/village/dist/#avion). Le [F-14 Tomcat](https://jamesleondufour.github.io/brassempouy3d/village/dist/#f14) est aussi accessible directement. Ce jeu d’arcade nécessite WebGL. Les boutons du haut ou **V** permettent de choisir FPS, Personnage, Spitfire ou F-14 Tomcat. Changer d’avion conserve la position en vol. Les dégâts sont temporaires et disparaissent en quittant le jeu.
+Le lien **Avions 3D** sous **Jouer** lance le [Spitfire](https://jamesleondufour.github.io/brassempouy3d/village/dist/#avion). Le [F-14 Tomcat](https://jamesleondufour.github.io/brassempouy3d/village/dist/#f14) et le [paramoteur](https://jamesleondufour.github.io/brassempouy3d/village/dist/#paramoteur) sont aussi accessibles directement. Ce jeu d’arcade nécessite WebGL. Les boutons du haut ou **V** permettent de choisir FPS, Personnage, Spitfire, F-14 Tomcat ou Paramoteur. Changer d’appareil conserve la position en vol. Les dégâts sont temporaires et disparaissent en quittant le jeu.
 
 - Piloter avec le joystick ou les flèches. Maintenir **Maj** ou toucher le compteur pour accélérer. Les ailes du F-14 se replient à grande vitesse.
-- **C** change de caméra entre poursuite, cockpit et plongée. Glisser pour regarder autour de soi. **H** masque ou réaffiche les commandes.
+- En paramoteur, **E** ou **Planer** coupe le moteur. Utiliser **E**, **Relancer**, la commande de montée ou l’accélérateur pour le redémarrer. Le jeu maintient automatiquement une hauteur minimale au-dessus du village.
+- **C** change de caméra entre poursuite, vue du pilote et plongée. Glisser pour regarder autour de soi. **H** masque ou réaffiche les commandes.
 - **Espace** ou **TIR** pour tirer, **B** ou **Bombe** pour larguer, **R** ou **Retour** pour refaire une approche du village.
 
 ## Ce qui est mesuré et ce qui est interprété
